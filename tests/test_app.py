@@ -150,6 +150,80 @@ class WarehouseTests(unittest.TestCase):
         self.post("/users/2/name", display_name="")
         self.assertNotIn("Иван Соловьёв", employee.get("/employees").get_data(as_text=True))
 
+    def test_delete_user_permissions(self):
+        admin = self.login_employee()
+        employee = self.client
+        path = "/users/2/delete"
+        with employee.session_transaction() as session:
+            data = {"csrf": session["csrf"], "confirm": "worker"}
+        self.assertEqual(employee.get(path).status_code, 403)
+        self.assertEqual(employee.post(path, data=data).status_code, 403)
+        self.assertEqual(admin.post(path, data={"confirm": "worker"}).status_code, 400)
+        with admin.session_transaction() as session:
+            data = {"csrf": session["csrf"], "confirm": "admin"}
+        self.assertEqual(admin.get("/users/1/delete").status_code, 404)
+        self.assertEqual(admin.post("/users/1/delete", data=data).status_code, 404)
+        self.assertIn(path, admin.get("/users").get_data(as_text=True))
+        self.assertIn(path, admin.get("/employees/2").get_data(as_text=True))
+        self.assertNotIn(path, employee.get("/employees/2").get_data(as_text=True))
+        self.assertIn("Удалить навсегда", admin.get(path).get_data(as_text=True))
+        self.client = admin
+        for login in ("", "admin", "worker2"):
+            self.assertIn("Логин не совпадает", self.post(path, confirm=login))
+        self.assertEqual(employee.get("/profile").status_code, 200)
+
+    def test_delete_user_preserves_history(self):
+        admin = self.login_employee()
+        employee = self.client
+        photo = BytesIO()
+        Image.new("RGB", (380, 250)).save(photo, "PNG")
+        photo.seek(0)
+        self.post("/profile", display_name="Андрей", avatar=(photo, "photo.png"))
+        self.post("/movement", kind="in", product_id=1, quantity=8, note="Партия 11")
+        self.post("/movement", kind="out", product_id=1, quantity=3)
+        self.post("/product/1", **dict(self.product, price="22"))
+        self.post("/product/1/delete", balance=5)
+        self.post("/product/1/restore", balance=5)
+        self.client = admin
+        self.assertIn("Профиль удалён навсегда", self.post("/users/2/delete", confirm="worker"))
+        self.assertEqual(self.balance(), 5)
+        self.assertEqual(employee.get("/products").location, "/login")
+        for path in ("/employees/2", "/avatars/2", "/avatars/2/full", "/users/2/delete"):
+            self.assertEqual(admin.get(path).status_code, 404)
+        with database.connect() as db:
+            self.assertIsNone(db.execute("SELECT id FROM users WHERE id=2").fetchone())
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM movements WHERE author_deleted").fetchone()["n"], 2)
+        for path in ("/", "/history", "/users/activity", "/users/activity?user_id=deleted"):
+            page = admin.get(path).get_data(as_text=True)
+            self.assertIn("Удалённый сотрудник", page)
+            self.assertIn("Партия 11", page)
+            self.assertNotIn("worker", page)
+            self.assertNotIn("Андрей", page)
+            self.assertNotIn("/employees/2", page)
+        filtered = admin.get("/users/activity?user_id=deleted").get_data(as_text=True)
+        self.assertEqual(filtered.count('<article class="event">'), 5)
+        self.assertIn("Цена: 12,50 ₽ → 22 ₽", filtered)
+        self.client = employee
+        login = dict(username="worker", password="Warehouse-123")
+        self.assertIn("Неверный логин", self.post("/login", **login))
+        self.assertIn("Заявка отправлена", self.post("/register", **login, confirm=login["password"]))
+        self.assertIn("ожидает", self.post("/login", **login))
+        self.client = admin
+        self.post("/users/3", status="active")
+        self.assertNotIn("Партия 11", admin.get("/employees/3").get_data(as_text=True))
+        self.assertNotIn("Партия 11", admin.get("/users/activity?user_id=3").get_data(as_text=True))
+
+    def test_delete_pending_and_blocked_users(self):
+        with database.connect() as db:
+            db.execute("""
+                INSERT INTO users (username, password_hash, status)
+                VALUES ('waiting', 'unused', 'pending'), ('closed', 'unused', 'blocked')
+            """)
+        self.post("/users/2/delete", confirm="waiting")
+        self.post("/users/3/delete", confirm="closed")
+        with database.connect() as db:
+            self.assertEqual(db.execute("SELECT username FROM users").fetchall(), [{"username": "admin"}])
+
     def test_profile_validation(self):
         self.assertEqual(self.client.post("/profile", data={"display_name": "Аня"}).status_code, 400)
         self.assertIn("до 60", self.post("/profile", display_name="А" * 61))

@@ -14,8 +14,11 @@
     </div>
     {% if person.id == g.user.id %}
     <a href="/profile">{{ icon('edit', 15) }} Редактировать профиль</a>
-    {% elif g.user.is_admin %}
-    <a href="/users/{{ person.id }}/name">{{ icon('edit', 15) }} Изменить имя</a>
+    {% elif g.user.is_admin and not person.is_admin %}
+    <div class="actions">
+      <a href="/users/{{ person.id }}/name">{{ icon('edit', 15) }} Изменить имя</a>
+      <a class="delete-link" href="/users/{{ person.id }}/delete">{{ icon('trash', 15) }} Удалить профиль</a>
+    </div>
     {% endif %}
   </div>
 </section>

@@ -66,6 +66,7 @@
     {{ avatar(row, row.user_id) }}
     <div>{{ row.display_name or row.username }}{% if row.display_name %}<small>@{{ row.username }}</small>{% endif %}</div>
   </a>
+  {% elif row.author_deleted %}Удалённый сотрудник
   {% else %}{{ row.username or '—' }}{% endif %}
 </td>
 {% endif %}

@@ -39,6 +39,7 @@
       <div class="member-edit">
         <a href="/users/{{ u.id }}/name">Изменить имя</a>
         <a href="/users/{{ u.id }}/password">Сбросить пароль</a>
+        <a class="delete-link" href="/users/{{ u.id }}/delete">Удалить профиль</a>
       </div>
       {% if u.status != 'active' %}
       <button name="status" value="active">{{ 'Подтвердить' if u.status=='pending' else 'Восстановить' }}</button>

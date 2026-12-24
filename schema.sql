@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS movements (
 );
 
 ALTER TABLE movements ADD COLUMN IF NOT EXISTS user_id integer REFERENCES users(id);
+-- Отличаем движения удалённых сотрудников от старых записей без автора.
+ALTER TABLE movements ADD COLUMN IF NOT EXISTS author_deleted boolean NOT NULL DEFAULT false;
 ALTER TABLE movements ADD COLUMN IF NOT EXISTS product_name varchar(100);
 ALTER TABLE movements ADD COLUMN IF NOT EXISTS balance_before bigint;
 CREATE INDEX IF NOT EXISTS movements_product ON movements(product_id);
@@ -44,13 +46,14 @@ CREATE INDEX IF NOT EXISTS movements_author ON movements(user_id, created_at);
 
 CREATE TABLE IF NOT EXISTS product_changes (
     id serial PRIMARY KEY,
-    user_id integer NOT NULL REFERENCES users(id),
+    user_id integer REFERENCES users(id),
     product_id integer NOT NULL REFERENCES products(id),
     product_name varchar(100) NOT NULL,
     kind text NOT NULL,
     details text[] NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE product_changes ALTER COLUMN user_id DROP NOT NULL;
 ALTER TABLE product_changes DROP CONSTRAINT IF EXISTS product_changes_kind_check;
 ALTER TABLE product_changes ADD CONSTRAINT product_changes_kind_check
     CHECK (kind IN ('create', 'edit', 'delete', 'restore'));
@@ -62,7 +65,7 @@ SELECT m.id, m.user_id, m.created_at, p.sku, COALESCE(m.product_name, p.name) AS
        CASE WHEN m.quantity > 0 THEN 'in' ELSE 'out' END AS kind,
        m.quantity, m.balance_before, m.note, NULL::text[] AS details
 FROM movements m JOIN products p ON p.id = m.product_id
-WHERE m.user_id IS NOT NULL
+WHERE m.user_id IS NOT NULL OR m.author_deleted
 UNION ALL
 SELECT c.id, c.user_id, c.created_at, p.sku, c.product_name, c.kind,
        NULL, NULL, NULL, c.details

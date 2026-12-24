@@ -257,6 +257,7 @@ td.quantity,.regular { color: var(--text) }
 .member button { padding: 8px 12px; font-size: 13px }
 .member .actions { font-size: 13px }
 .member-edit { display: grid; gap: 5px }
+.delete-user strong { overflow-wrap: anywhere; color: var(--primary) }
 .member .item > a { flex-shrink: 0 }
 .member .item a { color: var(--text) }
 .member .item a:hover { color: var(--primary) }
@@ -392,6 +393,7 @@ body:has(dialog[open]) { overflow: hidden }
   .member .actions { justify-content: space-between }
   .person { align-items: center; text-align: center; flex-direction: column; padding: 24px 0; gap: 16px }
   .person-info { justify-content: center; font-size: 13px; margin-top: 12px }
+  .person .actions { justify-content: center; gap: 6px 16px }
   .person h1 { font-size: 23px }
   .person .avatar { width: 118px; height: 118px; font-size: 42px }
   .staff-search input[type=search] { flex: 1; min-width: 120px }

@@ -10,6 +10,7 @@
     <label>Сотрудник
       <select name="user_id">
         <option value="">Все пользователи</option>
+        <option value="deleted" {{ 'selected' if filters.user_id=='deleted' }}>Удалённые сотрудники</option>
         {% for user in people %}
         <option value="{{ user.id }}" {{ 'selected' if filters.user_id==user.id|string }}>{{ user.username }}</option>
         {% endfor %}
@@ -43,7 +44,11 @@
   {% for row in rows %}
   <article class="event">
     <div class="actor">
+      {% if row.user_id %}
       <a href="{{ url_for('accounts.activity',user_id=row.user_id) }}">{{ row.username }}</a>
+      {% else %}
+      <span>Удалённый сотрудник</span>
+      {% endif %}
       <small>{{ row.created_at.strftime('%d.%m.%Y · %H:%M:%S') }}</small>
     </div>
     <span class="badge {{ {'in':'green','out':'orange','create':'purple','edit':'violet','delete':'red','restore':'green'}[row.kind] }}">

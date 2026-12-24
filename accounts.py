@@ -285,6 +285,35 @@ def users():
     return render_template("users.html", rows=rows, link=link)
 
 
+@accounts.route("/users/<int:user_id>/delete", methods=["GET", "POST"])
+def delete_user(user_id):
+    if not g.user["is_admin"]:
+        abort(403)
+    with database.connect() as db:
+        query = """
+            SELECT id, username, display_name, avatar IS NOT NULL AS has_avatar
+            FROM users WHERE id=%s AND NOT is_admin
+        """
+        if request.method == "POST":
+            query += " FOR UPDATE"
+        employee = db.execute(query, (user_id,)).fetchone()
+        if not employee:
+            abort(404)
+        if request.method == "POST":
+            if request.form.get("confirm", "").strip() != employee["username"]:
+                flash("Логин не совпадает. Профиль сохранён.", "error")
+            else:
+                # Убираем связь с профилем, сохраняя движения и историю товаров.
+                db.execute("""
+                    UPDATE movements SET user_id=NULL, author_deleted=true WHERE user_id=%s
+                """, (user_id,))
+                db.execute("UPDATE product_changes SET user_id=NULL WHERE user_id=%s", (user_id,))
+                db.execute("DELETE FROM users WHERE id=%s AND NOT is_admin", (user_id,))
+                flash("Профиль удалён навсегда. Складские операции сохранены.", "success")
+                return redirect("/users")
+    return render_template("delete_user.html", employee=employee)
+
+
 @accounts.get("/users/activity")
 def activity():
     if not g.user["is_admin"]:
@@ -296,7 +325,7 @@ def activity():
     page = max(1, request.args.get("page", 1, type=int))
     with database.connect() as db:
         people = db.execute("SELECT id, username FROM users ORDER BY username").fetchall()
-        if filters["user_id"] and filters["user_id"] not in {str(u["id"]) for u in people}:
+        if filters["user_id"] not in ("", "deleted") and filters["user_id"] not in {str(u["id"]) for u in people}:
             abort(404)
         try:
             start = date.fromisoformat(filters["start"]) if filters["start"] else None
@@ -315,8 +344,8 @@ def activity():
                    sum(greatest(a.quantity, 0)) OVER () AS incoming,
                    sum(greatest(-a.quantity, 0)) OVER () AS outgoing,
                    count(*) FILTER (WHERE a.quantity IS NULL) OVER () AS cards
-            FROM warehouse_activity a JOIN users u ON u.id = a.user_id
-            WHERE (%(user_id)s = '' OR u.id::text = %(user_id)s)
+            FROM warehouse_activity a LEFT JOIN users u ON u.id = a.user_id
+            WHERE (%(user_id)s = '' OR coalesce(a.user_id::text, 'deleted') = %(user_id)s)
               AND (%(kind)s = '' OR a.kind = %(kind)s)
               AND (%(start)s::date IS NULL OR a.created_at >= %(start)s::date)
               AND (%(end)s::date IS NULL OR a.created_at < %(end)s::date + 1)

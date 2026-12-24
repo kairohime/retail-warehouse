@@ -9,7 +9,7 @@
   <link rel="icon" href="/static/box.svg?v=6" type="image/svg+xml">
   <link rel="preload" href="/static/fonts/GolosText.ttf" as="font" type="font/ttf" crossorigin>
   <script src="/static/theme.js"></script>
-  <link rel="stylesheet" href="/static/style.css?v=9">
+  <link rel="stylesheet" href="/static/style.css?v=10">
   <script defer src="/static/main.js?v=8"></script>
 </head>
 <body class="{{ 'workspace' if g.user else 'auth' }}">
@@ -25,7 +25,7 @@
     <a href="/employees" class="{{ 'active' if endpoint in ['employees','employee'] }}">{{ icon('users',18) }}Сотрудники</a>
     {% if g.user.is_admin %}
     <small>Управление</small>
-    <a href="/users" class="{{ 'active' if endpoint in ['accounts.users','accounts.rename'] or reset }}">{{ icon('shield',18) }}Пользователи</a>
+    <a href="/users" class="{{ 'active' if endpoint in ['accounts.users','accounts.rename','accounts.delete_user'] or reset }}">{{ icon('shield',18) }}Пользователи</a>
     <a href="/users/activity" class="extra {{ 'active' if endpoint=='accounts.activity' }}">{{ icon('log',18) }}Журнал действий</a>
     {% endif %}
     <a href="/products?trash=1" class="{{ 'extra' if g.user.is_admin }} {{ 'active' if trash }}">{{ icon('trash',18) }}Корзина</a>

@@ -64,10 +64,11 @@ history_sql = """
            u.status='active' AS active, u.display_name, u.avatar IS NOT NULL AS has_avatar
     FROM (
         SELECT id, created_at, product_id, product_name, user_id, quantity, note,
-               CASE WHEN quantity > 0 THEN 'in' ELSE 'out' END AS kind
+               CASE WHEN quantity > 0 THEN 'in' ELSE 'out' END AS kind, author_deleted
         FROM movements
         UNION ALL
-        SELECT id, created_at, product_id, product_name, user_id, NULL, details[1], kind
+        SELECT id, created_at, product_id, product_name, user_id, NULL, details[1], kind,
+               user_id IS NULL AS author_deleted
         FROM product_changes WHERE kind IN ('delete', 'restore')
     ) AS event
     JOIN products p ON p.id = event.product_id

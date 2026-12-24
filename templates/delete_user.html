@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Удалить профиль{% endblock %}
+{% block content %}
+<form class="editor delete-user" method="post">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h1>Удалить профиль навсегда?</h1>
+  <div class="item">
+    {{ avatar(employee) }}
+    <div>{{ employee.display_name or employee.username }}<small>Логин {{ employee.username }}</small></div>
+  </div>
+  <p>Имя, фото и данные для входа будут удалены. Сотрудник потеряет доступ на всех устройствах. Восстановить профиль нельзя.</p>
+  <p>Остатки и история товаров сохранятся. Вместо имени в операциях и журнале будет указано «Удалённый сотрудник».</p>
+  <label>Для подтверждения введите логин <strong>{{ employee.username }}</strong>
+    <input name="confirm" required maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
+  </label>
+  <div class="actions">
+    <button class="danger">{{ icon('trash', 17) }}Удалить навсегда</button>
+    <a href="/users">Отмена</a>
+  </div>
+</form>
+{% endblock %}
