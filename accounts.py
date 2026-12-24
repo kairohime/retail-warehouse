@@ -1,6 +1,7 @@
 import os
 import re
 import secrets
+from datetime import date
 from pathlib import Path
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session
@@ -116,14 +117,62 @@ def users():
         abort(403)
     with database.connect() as db:
         rows = db.execute("""
-            SELECT id, username, status, created_at FROM users WHERE NOT is_admin
-            ORDER BY (status = 'pending') DESC, created_at DESC
+            SELECT u.id, u.username, u.status, u.created_at,
+                   count(a.id) AS actions, max(a.created_at) AS last_action
+            FROM users u LEFT JOIN warehouse_activity a ON a.user_id = u.id
+            WHERE NOT u.is_admin
+            GROUP BY u.id
+            ORDER BY (u.status = 'pending') DESC, u.created_at DESC
         """).fetchall()
     address = Path(".tunnel/address.txt")
     link = address.read_text(encoding="utf-8").strip() if address.is_file() else ""
     if not re.fullmatch(r"https://[a-z0-9-]+\.trycloudflare\.com", link):
         link = ""
     return render_template("users.html", rows=rows, link=link)
+
+
+@accounts.get("/users/activity")
+def activity():
+    if not g.user["is_admin"]:
+        abort(403)
+    kinds = {"in": "Приход", "out": "Расход", "create": "Создание товара", "edit": "Изменение товара"}
+    filters = {field: request.args.get(field, "").strip()
+               for field in ("user_id", "kind", "start", "end", "q")}
+    page = max(1, request.args.get("page", 1, type=int))
+    with database.connect() as db:
+        people = db.execute("SELECT id, username FROM users ORDER BY username").fetchall()
+        if filters["user_id"] and filters["user_id"] not in {str(u["id"]) for u in people}:
+            abort(404)
+        try:
+            start = date.fromisoformat(filters["start"]) if filters["start"] else None
+            end = date.fromisoformat(filters["end"]) if filters["end"] else None
+            if start and end and start > end:
+                raise ValueError
+        except ValueError:
+            flash("Проверьте даты начала и конца периода.", "error")
+            return render_template("activity.html", people=people, kinds=kinds,
+                                   filters=filters, page=1, rows=[])
+        params = dict(filters, start=start, end=end, pattern=f"%{filters['q']}%",
+                      offset=(page - 1) * 30)
+        rows = db.execute("""
+            SELECT a.*, u.username,
+                   count(*) OVER () AS total,
+                   sum(greatest(a.quantity, 0)) OVER () AS incoming,
+                   sum(greatest(-a.quantity, 0)) OVER () AS outgoing,
+                   count(*) FILTER (WHERE a.kind IN ('create','edit')) OVER () AS cards
+            FROM warehouse_activity a JOIN users u ON u.id = a.user_id
+            WHERE (%(user_id)s = '' OR u.id::text = %(user_id)s)
+              AND (%(kind)s = '' OR a.kind = %(kind)s)
+              AND (%(start)s::date IS NULL OR a.created_at >= %(start)s::date)
+              AND (%(end)s::date IS NULL OR a.created_at < %(end)s::date + 1)
+              AND (a.name COLLATE "und-x-icu" ILIKE %(pattern)s OR a.sku ILIKE %(pattern)s
+                   OR a.note COLLATE "und-x-icu" ILIKE %(pattern)s
+                   OR array_to_string(a.details, ' ') COLLATE "und-x-icu" ILIKE %(pattern)s)
+            ORDER BY a.created_at DESC, (a.quantity IS NULL), a.id DESC
+            LIMIT 30 OFFSET %(offset)s
+        """, params).fetchall()
+    return render_template("activity.html", people=people, kinds=kinds,
+                           filters=filters, page=page, rows=rows)
 
 
 @accounts.post("/users/<int:user_id>")

@@ -138,12 +138,17 @@ class WarehouseTests(unittest.TestCase):
         self.client = employee
         self.assertIn("Обзор склада", self.post("/login", **login))
         self.assertEqual(employee.get("/users").status_code, 403)
+        self.assertEqual(employee.get("/users/activity?user_id=1").status_code, 403)
         with employee.session_transaction() as session:
             token = session["csrf"]
         self.assertEqual(employee.post("/users/1", data={"status":"blocked", "csrf":token}).status_code, 403)
         self.assertIn("store_1", self.post("/movement", product_id=1, kind="in", quantity=4))
         self.client = admin
         self.post("/users/2", status="blocked")
+        log = admin.get("/users/activity?user_id=2").get_data(as_text=True)
+        self.assertIn("+4 шт.", log)
+        self.assertIn("Остаток: 0 → 4 шт.", log)
+        self.assertNotIn("Артикул 100001", admin.get("/users/activity?user_id=1&kind=in").get_data(as_text=True))
         self.assertEqual(employee.get("/products").status_code, 302)
         self.post("/users/2", status="active")
         self.assertEqual(employee.get("/products").status_code, 302)
@@ -160,10 +165,48 @@ class WarehouseTests(unittest.TestCase):
         self.client = worker
         self.assertIn("Доступ закрыт", self.post("/login", **login))
 
+    def test_activity(self):
+        self.post("/movement", kind="in", product_id=1, quantity=7, note="Склад А")
+        self.post("/movement", kind="out", product_id=1, quantity=3, note="Заказ 14")
+        self.post("/movement", kind="out", product_id=1, quantity=9, note="Ошибка")
+        updated = dict(name="Мышь USB", category="Компьютеры", minimum=4, price="100")
+        self.post("/product/1", **updated)
+        self.post("/product/1", **updated)
+        log = self.client.get("/users/activity").get_data(as_text=True)
+        self.assertEqual(log.count('<article class="event">'), 4)
+        self.assertIn("Остаток: 7 → 4 шт.", log)
+        self.assertNotIn("Ошибка", log)
+        self.assertIn("Цена: 12,50 ₽ → 100 ₽", log)
+        self.assertIn("Категория: Офис → Компьютеры", log)
+        self.assertIn("Название: Мышь → Мышь USB", log)
+        self.assertIn("Минимум: 2 → 4", log)
+        filtered = self.client.get("/users/activity?kind=out&q=заказ").get_data(as_text=True)
+        self.assertEqual(filtered.count('<article class="event">'), 1)
+        self.assertNotIn("Мышь USB", filtered)
+        self.assertIn("Заказ 14", filtered)
+        self.assertNotIn("Артикул 100001", self.client.get("/users/activity?end=2000-01-01").get_data(as_text=True))
+        with database.connect() as db:
+            today = db.execute("SELECT current_date AS day").fetchone()["day"]
+        log = self.client.get(f"/users/activity?start={today}&end={today}&q=100001").get_data(as_text=True)
+        self.assertEqual(log.count('<article class="event">'), 4)
+
+    def test_activity_legacy_and_pagination(self):
+        with database.connect() as db:
+            db.execute("INSERT INTO movements(product_id,quantity,note) VALUES(1,1,'Без автора')")
+            db.execute("""INSERT INTO movements(product_id,user_id,quantity,note)
+                          SELECT 1,1,1,'Старая операция' FROM generate_series(1,31)""")
+        log = self.client.get("/users/activity?kind=in").get_data(as_text=True)
+        self.assertEqual(log.count('<article class="event">'), 30)
+        self.assertIn('Далее', log)
+        log = self.client.get("/users/activity?kind=in&page=2").get_data(as_text=True)
+        self.assertEqual(log.count('<article class="event">'), 1)
+        self.assertIn("Старая операция", log)
+        self.assertNotIn("Без автора", log)
+
     def test_demo(self):
         from demo import catalog, fill_demo
         with database.connect() as db:
-            db.execute("TRUNCATE movements, products")
+            db.execute("TRUNCATE product_changes, movements, products")
             fill_demo(db)
             fill_demo(db)
             rows = db.execute("SELECT name, balance FROM stock ORDER BY id").fetchall()

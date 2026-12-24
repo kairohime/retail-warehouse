@@ -1,7 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}Пользователи{% endblock %}
 {% block content %}
-<div class="heading"><h1>Пользователи</h1></div>
+<div class="heading"><h1>Пользователи</h1>
+  <a class="button" href="/users/activity">{{ icon('history',18) }}Журнал действий</a>
+</div>
 {% if link %}
 <section class="panel invite">
   <h2>Ссылка для регистрации</h2>
@@ -16,6 +18,10 @@
   <div class="member">
     <div class="item"><span class="thumb">{{ icon('user') }}</span>
       <div>{{ u.username }}<small>Регистрация {{ u.created_at.strftime('%d.%m.%Y · %H:%M') }}</small></div>
+    </div>
+    <div class="member-log">
+      <a href="{{ url_for('accounts.activity', user_id=u.id) }}">Действия ({{ u.actions }}) {{ icon('arrow',15) }}</a>
+      <small>{{ u.last_action.strftime('Последнее · %d.%m.%Y %H:%M') if u.last_action else 'Нет записей на складе' }}</small>
     </div>
     {% if u.status == 'pending' %}<span class="badge orange">Новая заявка</span>
     {% elif u.status == 'active' %}<span class="badge green">Доступ открыт</span>

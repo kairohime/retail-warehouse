@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}Журнал действий{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Журнал действий</h1>
+  <a href="/users">К пользователям {{ icon('arrow',16) }}</a>
+</div>
+<section class="panel activity">
+  <form class="filters">
+    <label>Сотрудник
+      <select name="user_id">
+        <option value="">Все пользователи</option>
+        {% for user in people %}
+        <option value="{{ user.id }}" {{ 'selected' if filters.user_id==user.id|string }}>{{ user.username }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Действие
+      <select name="kind">
+        <option value="">Все действия</option>
+        {% for code,label in kinds.items() %}
+        <option value="{{ code }}" {{ 'selected' if filters.kind==code }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>С даты<input name="start" type="date" value="{{ filters.start }}"></label>
+    <label>По дату<input name="end" type="date" value="{{ filters.end }}"></label>
+    <label class="activity-search">Поиск<input type="search" name="q" value="{{ filters.q }}" placeholder="Товар, артикул, комментарий"></label>
+    <button>{{ icon('search',16) }}Найти</button>
+    <a href="/users/activity">Сбросить</a>
+  </form>
+</section>
+{% if rows %}
+<div class="cards">
+  {% for title, value, symbol, color in [
+    ('Всего действий',rows[0].total,'history','purple'),
+    ('Приход, шт.',rows[0].incoming,'in','green'),
+    ('Расход, шт.',rows[0].outgoing,'out','orange'),
+    ('Созданий и правок',rows[0].cards,'edit','violet')] %}
+  <div class="panel stat"><span class="tile {{ color }}">{{ icon(symbol,23) }}</span>
+    <div>{{ title }}<b>{{ value }}</b></div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+<section class="panel activity-list">
+  {% for row in rows %}
+  <article class="event">
+    <div class="actor">
+      <a href="{{ url_for('accounts.activity',user_id=row.user_id) }}">{{ row.username }}</a>
+      <small>{{ row.created_at.strftime('%d.%m.%Y · %H:%M:%S') }}</small>
+    </div>
+    <span class="badge {{ {'in':'green','out':'orange','create':'purple','edit':'violet'}[row.kind] }}">
+      {{ kinds[row.kind] }}
+    </span>
+    <div class="event-product">{{ row.name }}<small>Артикул {{ row.sku }}</small></div>
+    <div class="event-details">
+      {% if row.quantity is not none %}
+      <strong>{{ '%+d'|format(row.quantity) }} шт.</strong>
+      {% if row.balance_before is not none %}
+      <div>Остаток: {{ row.balance_before }} → {{ row.balance_before + row.quantity }} шт.</div>
+      {% endif %}
+      {% if row.note %}<div>{{ row.note }}</div>{% endif %}
+      {% else %}
+      {% for line in row.details %}<div>{{ line }}</div>{% endfor %}
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+  <p class="empty">По выбранным условиям действий нет.</p>
+  {% endfor %}
+</section>
+{% if page > 1 or (rows and rows[0].total > 30) %}
+<div class="heading pages">
+  {% if page > 1 %}<a href="{{ url_for('accounts.activity',page=page-1,**filters) }}">Назад</a>{% endif %}
+  <span>Страница {{ page }}</span>
+  {% if rows and rows[0].total > page * 30 %}<a href="{{ url_for('accounts.activity',page=page+1,**filters) }}">Далее</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

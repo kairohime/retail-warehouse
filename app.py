@@ -122,11 +122,34 @@ def product_values(form):
     return name, category, price, minimum
 
 
+def log_product(db, product, previous=None):
+    fields = {"name": "Название", "category": "Категория", "price": "Цена", "minimum": "Минимум"}
+    details = []
+    for key, label in fields.items():
+        if previous and previous[key] == product[key]:
+            continue
+        if not previous and key == "name":
+            continue
+        format_value = money if key == "price" else str
+        value = format_value(product[key])
+        if previous:
+            value = f"{format_value(previous[key])} → {value}"
+        details.append(f"{label}: {value}")
+    if details:
+        db.execute("""
+            INSERT INTO product_changes (user_id, product_id, product_name, kind, details)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (g.user["id"], product["id"], product["name"],
+              "edit" if previous else "create", details))
+
+
 def create_product(db, values):
-    return db.execute("""
+    product = db.execute("""
         INSERT INTO products (name, category, price, minimum)
-        VALUES (%s, %s, %s, %s) RETURNING id, sku
+        VALUES (%s, %s, %s, %s) RETURNING *
     """, values).fetchone()
+    log_product(db, product)
+    return product
 
 
 @app.route("/product", methods=["GET", "POST"])
@@ -136,11 +159,15 @@ def product(product_id=None):
         item = {}
         sku = None
         if product_id is not None:
-            item = db.execute("SELECT * FROM products WHERE id=%s", (product_id,)).fetchone()
+            query = "SELECT * FROM products WHERE id=%s"
+            if request.method == "POST":
+                query += " FOR UPDATE"
+            item = db.execute(query, (product_id,)).fetchone()
             if not item:
                 abort(404)
             sku = item["sku"]
         if request.method == "POST":
+            previous = item
             item = request.form
             try:
                 values = product_values(item)
@@ -153,9 +180,11 @@ def product(product_id=None):
                     if initial:
                         add_movement(db, row["id"], "in", initial, "Начальный остаток", g.user["id"])
                 else:
-                    db.execute("""
+                    updated = db.execute("""
                         UPDATE products SET name=%s, category=%s, price=%s, minimum=%s WHERE id=%s
-                    """, values + (product_id,))
+                        RETURNING *
+                    """, values + (product_id,)).fetchone()
+                    log_product(db, updated, previous)
                 flash(f"Товар сохранён. Артикул {sku}", "success")
                 return redirect(url_for("products"))
             except ValueError:
@@ -180,17 +209,18 @@ def add_movement(db, product_id, kind, quantity, note, user_id):
     if kind not in ("in", "out") or not 1 <= quantity <= 10**9 or len(note) > 200:
         raise ValueError("Проверь тип операции, количество и комментарий.")
     # Блокировка строки товара до конца операции исключает двойное списание.
-    product = db.execute("SELECT id FROM products WHERE id=%s FOR UPDATE", (product_id,)).fetchone()
+    product = db.execute("SELECT name FROM products WHERE id=%s FOR UPDATE", (product_id,)).fetchone()
     if not product:
         raise ValueError("Выбери товар из списка.")
+    balance = db.execute("SELECT balance FROM stock WHERE id=%s", (product_id,)).fetchone()["balance"]
     if kind == "out":
-        row = db.execute("SELECT balance FROM stock WHERE id=%s", (product_id,)).fetchone()
-        if quantity > row["balance"]:
-            raise ValueError(f"Недостаточно товара. На складе {row['balance']} шт.")
+        if quantity > balance:
+            raise ValueError(f"Недостаточно товара. На складе {balance} шт.")
         quantity = -quantity
     db.execute("""
-        INSERT INTO movements (product_id, quantity, note, user_id) VALUES (%s, %s, %s, %s)
-    """, (product_id, quantity, note, user_id))
+        INSERT INTO movements (product_id, quantity, note, user_id, product_name, balance_before)
+        VALUES (%s, %s, %s, %s, %s, %s)
+    """, (product_id, quantity, note, user_id, product["name"], balance))
 
 
 @app.route("/movement", methods=["GET", "POST"])

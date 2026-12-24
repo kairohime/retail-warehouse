@@ -164,6 +164,37 @@ input,select { accent-color: var(--primary); color: inherit; font: inherit; bord
 .member .item { flex: 1; min-width: 160px }
 .member button { padding: 10px 14px }
 .member .secondary { background: var(--soft); color: var(--secondary) }
+.member-log { min-width: 180px }
+.activity { margin-bottom: 20px }
+.activity .filters { align-items: flex-end; gap: 14px }
+.activity label { color: var(--muted); font-size: 13px; min-width: 0 }
+.activity select,.activity input { display: block; width: 100%; margin-top: 6px; height: 42px; color: var(--text) }
+.activity select { max-width: 200px }
+.activity .activity-search { flex: 1 1 215px }
+.activity .filters a { padding-block: 12px }
+.event {
+  display: grid; align-items: start; gap: 18px; padding: 21px 24px;
+  grid-template-columns: minmax(140px,1fr) 156px minmax(150px,1.4fr) minmax(180px,1.6fr);
+  font-size: 14px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.event + .event { border-top: 1px solid var(--line) }
+.event .badge { justify-self: start }
+.event-product { font-weight: 600 }
+.event-details { color: var(--secondary) }
+.event-details strong { color: var(--text) }
+.pages { margin-top: 18px }
+@media (max-width: 820px) {
+  .event { grid-template-columns: 1fr auto; gap: 12px; padding: 16px }
+  .event-product,.event-details { grid-column: 1/-1 }
+  .activity .filters label { flex: 1 1 44% }
+  .activity select { max-width: 100% }
+  .activity .filters .activity-search { flex-basis: 100% }
+  .member-log { min-width: 0 }
+}
+@media (max-width: 450px) {
+  .activity .filters label { flex-basis: 100% }
+  .event { grid-template-columns: 1fr }
+}
 @media (max-width: 1200px) {
   .bar { gap: 12px }
   .bar nav { margin-left: 0; gap: 8px }

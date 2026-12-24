@@ -7,7 +7,7 @@
   <title>{% block title %}Вход{% endblock %} · Складно</title>
   <link rel="icon" href="/static/box.svg?v=2" type="image/svg+xml">
   <script src="/static/theme.js"></script>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
   <script defer src="/static/main.js?v=3"></script>
 </head>
 <body>
@@ -22,7 +22,7 @@
       <a href="{{ url }}" class="{{ 'active' if request.endpoint in endpoints }}">{{ icon(symbol,18) }}{{ label }}</a>
     {% endfor %}
     {% if g.user.is_admin %}
-      <a href="/users" class="{{ 'active' if request.endpoint=='accounts.users' }}">{{ icon('user',18) }}Пользователи</a>
+      <a href="/users" class="{{ 'active' if request.endpoint in ['accounts.users','accounts.activity'] }}">{{ icon('user',18) }}Пользователи</a>
     {% endif %}
   </nav>
   {% endif %}
