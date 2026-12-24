@@ -1,62 +1,48 @@
 import os
-import secrets
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-import psycopg
-from dotenv import load_dotenv
-from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
-from psycopg.rows import dict_row
+from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
+from waitress import serve
 
-load_dotenv()
+import database
+from accounts import SessionCookie, accounts, create_admin, limiter
+
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-if any(value in ("", "CHANGE_ME") for value in (app.secret_key, os.environ["ADMIN_PASSWORD"])):
-    raise RuntimeError("Укажи свои SECRET_KEY и ADMIN_PASSWORD в .env")
+if not app.secret_key or app.secret_key == "CHANGE_ME":
+    raise RuntimeError("Укажите SECRET_KEY в .env")
 
-
-def connect():
-    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row,
-                           options="-c timezone=Asia/Krasnoyarsk")
+app.config.update(SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=32768,
+                  PERMANENT_SESSION_LIFETIME=timedelta(hours=12))
+app.session_interface = SessionCookie()
+limiter.init_app(app)
+app.register_blueprint(accounts)
 
 
 @app.cli.command("init-db")
 def init_db():
-    with connect() as db:
+    with database.connect() as db:
         db.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+        create_admin(db)
     print("Таблицы готовы")
 
 
-@app.before_request
-def check_access():
-    if request.endpoint == "static":
-        return
-    if "csrf" not in session:
-        session["csrf"] = secrets.token_hex(24)
-    if request.method == "POST" and request.form.get("csrf") != session["csrf"]:
-        abort(400, "Обнови страницу и попробуй ещё раз.")
-    if not session.get("logged_in") and request.endpoint != "login":
-        return redirect(url_for("login"))
+@app.after_request
+def headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    )
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if request.method == "POST":
-        password = request.form.get("password", "")
-        if secrets.compare_digest(password.encode(), os.environ["ADMIN_PASSWORD"].encode()):
-            session.clear()
-            session["logged_in"] = True
-            return redirect(url_for("overview"))
-        flash("Неверный пароль", "error")
-    return render_template("login.html")
-
-
-@app.post("/logout")
-def logout():
-    session.clear()
-    return redirect(url_for("login"))
+@app.errorhandler(429)
+def rate_limit(error):
+    return "Слишком много попыток. Повторите через минуту.", 429
 
 
 @app.template_filter("money")
@@ -66,15 +52,16 @@ def money(value):
 
 # Общий запрос для журнала и последних операций на главной.
 history_sql = """
-    SELECT m.*, p.name, p.sku, p.category
+    SELECT m.*, p.name, p.sku, p.category, u.username
     FROM movements m JOIN products p ON m.product_id = p.id
+    LEFT JOIN users u ON u.id = m.user_id
 """
 
 
 @app.get("/")
 def overview():
     days = 30 if request.args.get("days") == "30" else 7
-    with connect() as db:
+    with database.connect() as db:
         stats = db.execute("""
             SELECT count(*) AS total, coalesce(sum(balance),0) AS units,
                    coalesce(sum(price * balance),0) AS value,
@@ -84,7 +71,7 @@ def overview():
         low = db.execute("""
             SELECT * FROM stock WHERE balance <= minimum ORDER BY balance, name LIMIT 4
         """).fetchall()
-        recent = db.execute(history_sql + " ORDER BY m.id DESC LIMIT 5").fetchall()
+        recent = db.execute(history_sql + " ORDER BY m.created_at DESC, m.id DESC LIMIT 5").fetchall()
         daily = db.execute("""
             SELECT created_at::date AS day,
                    sum(greatest(quantity, 0)) AS incoming,
@@ -93,7 +80,6 @@ def overview():
             GROUP BY day
         """, (days - 1,)).fetchall()
         today = db.execute("SELECT current_date AS day").fetchone()["day"]
-    # Добавляю пустые дни, чтобы на графике не было пропусков.
     by_day = {row["day"]: row for row in daily}
     chart = []
     for i in reversed(range(days)):
@@ -109,7 +95,7 @@ def products():
     q = request.args.get("q", "").strip()
     category = request.args.get("category", "")
     low = request.args.get("low") == "1"
-    with connect() as db:
+    with database.connect() as db:
         rows = db.execute("""
             SELECT * FROM stock WHERE (name COLLATE "und-x-icu" ILIKE %s OR sku COLLATE "und-x-icu" ILIKE %s)
             AND (%s = '' OR category = %s) AND (NOT %s OR balance <= minimum)
@@ -123,62 +109,66 @@ def products():
 @app.route("/product", methods=["GET", "POST"])
 @app.route("/product/<int:product_id>", methods=["GET", "POST"])
 def product(product_id=None):
-    with connect() as db:
+    with database.connect() as db:
         item = {}
+        sku = None
         if product_id is not None:
             item = db.execute("SELECT * FROM products WHERE id=%s", (product_id,)).fetchone()
             if not item:
                 abort(404)
+            sku = item["sku"]
         if request.method == "POST":
             item = request.form
             try:
-                sku = item["sku"].strip().upper()
                 name = item["name"].strip()
                 category = item["category"].strip()
                 price = Decimal(item["price"].replace(",", "."))
                 minimum = int(item["minimum"])
-                if not (0 < len(sku) <= 30 and 0 < len(name) <= 100 and 0 < len(category) <= 50):
+                if not (0 < len(name) <= 100 and 0 < len(category) <= 50):
                     raise ValueError
                 if not (price.is_finite() and 0 <= price < 10**10 and
                         price == round(price, 2) and 0 <= minimum <= 10**9):
                     raise ValueError
-                values = (sku, name, category, price, minimum)
+                values = (name, category, price, minimum)
                 if product_id is None:
-                    db.execute("""
-                        INSERT INTO products (sku, name, category, price, minimum)
-                        VALUES (%s, %s, %s, %s, %s)
-                    """, values)
+                    initial = int(item.get("initial", 0))
+                    if not 0 <= initial <= 10**9:
+                        raise ValueError
+                    row = db.execute("""
+                        INSERT INTO products (name, category, price, minimum)
+                        VALUES (%s, %s, %s, %s) RETURNING id, sku
+                    """, values).fetchone()
+                    sku = row["sku"]
+                    if initial:
+                        add_movement(db, row["id"], "in", initial, "Начальный остаток", g.user["id"])
                 else:
                     db.execute("""
-                        UPDATE products SET sku=%s, name=%s, category=%s, price=%s,
-                        minimum=%s WHERE id=%s
+                        UPDATE products SET name=%s, category=%s, price=%s, minimum=%s WHERE id=%s
                     """, values + (product_id,))
-                flash("Товар сохранён", "success")
+                flash(f"Товар сохранён. Артикул {sku}", "success")
                 return redirect(url_for("products"))
-            except psycopg.errors.UniqueViolation:
-                flash("Товар с таким артикулом уже есть", "error")
             except (ValueError, InvalidOperation):
-                flash("Проверь поля. Цена и минимум должны быть неотрицательными.", "error")
-    return render_template("product.html", item=item, editing=product_id is not None)
+                flash("Проверьте название, категорию, цену и количество.", "error")
+    return render_template("product.html", item=item, sku=sku)
 
 
 @app.get("/history")
 def history():
     q = request.args.get("q", "").strip()
     kind = request.args.get("kind", "")
-    with connect() as db:
+    with database.connect() as db:
         rows = db.execute(history_sql + """
             WHERE (p.name COLLATE "und-x-icu" ILIKE %s OR p.sku COLLATE "und-x-icu" ILIKE %s OR m.note COLLATE "und-x-icu" ILIKE %s)
             AND (%s = '' OR (%s = 'in' AND quantity > 0) OR (%s = 'out' AND quantity < 0))
-            ORDER BY m.id DESC
+            ORDER BY m.created_at DESC, m.id DESC
         """, (f"%{q}%", f"%{q}%", f"%{q}%", kind, kind, kind)).fetchall()
     return render_template("history.html", rows=rows, q=q, kind=kind)
 
 
-def add_movement(db, product_id, kind, quantity, note):
+def add_movement(db, product_id, kind, quantity, note, user_id):
     if kind not in ("in", "out") or not 1 <= quantity <= 10**9 or len(note) > 200:
         raise ValueError("Проверь тип операции, количество и комментарий.")
-    # Пока я проверяю остаток, другая операция с этим товаром подождёт.
+    # Блокировка строки товара до конца операции исключает двойное списание.
     product = db.execute("SELECT id FROM products WHERE id=%s FOR UPDATE", (product_id,)).fetchone()
     if not product:
         raise ValueError("Выбери товар из списка.")
@@ -187,8 +177,9 @@ def add_movement(db, product_id, kind, quantity, note):
         if quantity > row["balance"]:
             raise ValueError(f"Недостаточно товара. На складе {row['balance']} шт.")
         quantity = -quantity
-    db.execute("INSERT INTO movements (product_id, quantity, note) VALUES (%s, %s, %s)",
-               (product_id, quantity, note))
+    db.execute("""
+        INSERT INTO movements (product_id, quantity, note, user_id) VALUES (%s, %s, %s, %s)
+    """, (product_id, quantity, note, user_id))
 
 
 @app.route("/movement", methods=["GET", "POST"])
@@ -198,17 +189,17 @@ def movement():
     if request.method == "POST":
         try:
             quantity = request.form.get("quantity", 0, type=int)
-            with connect() as db:
+            with database.connect() as db:
                 add_movement(db, selected, request.form.get("kind"), quantity,
-                             request.form.get("note", "").strip())
+                             request.form.get("note", "").strip(), g.user["id"])
             flash("Операция проведена", "success")
             return redirect(url_for("history"))
         except ValueError as error:
             flash(str(error), "error")
-    with connect() as db:
+    with database.connect() as db:
         items = db.execute("SELECT * FROM stock ORDER BY name").fetchall()
     return render_template("movement.html", items=items, selected=selected)
 
 
 if __name__ == "__main__":
-    app.run(port=5050)
+    serve(app, host="127.0.0.1", port=5050, max_request_body_size=32768)

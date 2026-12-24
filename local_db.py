@@ -27,7 +27,7 @@ if not Path(".pgdata/PG_VERSION").exists():
         Path(".pgpass").unlink(missing_ok=True)
     Path(".env").write_text(
         f"DATABASE_URL=postgresql://warehouse:{secrets.token_hex(18)}@127.0.0.1:55432/warehouse\n"
-        f"SECRET_KEY={secrets.token_hex(32)}\nADMIN_PASSWORD={secrets.token_hex(5)}\n"
+        f"SECRET_KEY={secrets.token_hex(32)}\nADMIN_PASSWORD={secrets.token_urlsafe(18)}\n"
         f"LOCAL_DB_ADMIN={password}\n", encoding="ascii")
 
 if subprocess.run([folder / "pg_ctl.exe", "status", "-D", ".pgdata"]).returncode == 3:

@@ -19,7 +19,7 @@
 <td>{{ item(row) }}</td>
 <td><span class="badge {{ 'green' if incoming else 'orange' }}">{{ icon('in' if incoming else 'out',15) }}{{ 'Приход' if incoming else 'Расход' }}</span></td>
 <td><strong>{{ '%+d'|format(row.quantity) }} шт.</strong></td>
-<td class="note">{{ row.note or '—' }}</td>
+<td class="note">{{ row.note or '—' }}{% if row.username %}<small>{{ row.username }}</small>{% endif %}</td>
 </tr>
 {% else %}<tr><td class="empty" colspan="5">Операций нет</td></tr>{% endfor %}
 </tbody></table></div>

@@ -5,13 +5,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Вход{% endblock %} · Складно</title>
+  <link rel="icon" href="/static/box.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   <script defer src="/static/main.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
   <a class="brand" href="/"><span>{{ icon('box',26) }}</span>Складно</a>
-  {% if session.logged_in %}
+  {% if g.user %}
   <nav>
     {% for url, label, symbol, endpoints in [
       ('/', 'Обзор', 'overview', ['overview']),
@@ -19,8 +20,11 @@
       ('/history','Операции','history',['history','movement'])] %}
       <a href="{{ url }}" class="{{ 'active' if request.endpoint in endpoints }}">{{ icon(symbol,18) }}{{ label }}</a>
     {% endfor %}
+    {% if g.user.is_admin %}
+      <a href="/users" class="{{ 'active' if request.endpoint=='accounts.users' }}">{{ icon('user',18) }}Пользователи</a>
+    {% endif %}
   </nav>
-  <div class="account"><span>{{ icon('user',19) }}</span>Кладовщик</div>
+  <div class="account"><span>{{ icon('user',19) }}</span><div>{{ g.user.username }}<small>{{ 'Администратор' if g.user.is_admin else 'Сотрудник' }}</small></div></div>
   <form method="post" action="/logout">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <button class="plain" title="Выйти" aria-label="Выйти">{{ icon('exit') }}</button>

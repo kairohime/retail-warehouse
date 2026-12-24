@@ -1,55 +1,67 @@
-"""Пример каталога и истории складских операций."""
+"""Пример ассортимента магазина электроники. Цены и остатки условные."""
 from datetime import timedelta
-from app import connect
 
-# Название, категория, цена за штуку, минимальный запас
-products = [
-    ("Наушники Sony WH-CH520", "Аудио", 4990, 5),
-    ("Мышь Logitech M185", "Мыши", 1290, 8),
-    ("Клавиатура Keychron K2", "Клавиатуры", 7990, 5),
-    ("Колонка JBL Go 4", "Аудио", 3590, 6),
-    ("Монитор Xiaomi A27i", "Мониторы", 12990, 4),
-    ("Наушники JBL Tune 520BT", "Аудио", 3990, 6),
-    ("SSD Kingston NV3 1 ТБ", "Накопители", 6190, 7),
-    ("Кабель USB-C 1 м", "Кабели", 390, 10),
-    ("Мышь Logitech G102", "Мыши", 1990, 5),
-    ("Клавиатура Logitech K380", "Клавиатуры", 3490, 4),
-    ("Флешка SanDisk 64 ГБ", "Накопители", 690, 8),
-    ("Монитор LG 24MP400", "Мониторы", 10490, 3),
+from database import connect
+
+# Название, категория, цена, минимум, остаток
+catalog = [
+    ("Смартфон Samsung Galaxy A56 256 ГБ", "Смартфоны", 34999, 5, 14),
+    ("Смартфон Apple iPhone 16 128 ГБ", "Смартфоны", 69999, 4, 2),
+    ("Смартфон Xiaomi Redmi Note 14 128 ГБ", "Смартфоны", 15999, 8, 24),
+    ("Смартфон realme C75 256 ГБ", "Смартфоны", 14999, 5, 11),
+    ("Планшет Xiaomi Pad 7 256 ГБ", "Планшеты", 32999, 3, 8),
+    ("Планшет Apple iPad Air 11 128 ГБ", "Планшеты", 59999, 3, 6),
+    ("Ноутбук ASUS Vivobook 15 X1504", "Ноутбуки", 46999, 3, 9),
+    ("Ноутбук Lenovo IdeaPad Slim 3", "Ноутбуки", 42999, 3, 7),
+    ("Ноутбук Acer Nitro V 15", "Ноутбуки", 82999, 2, 5),
+    ("Монитор Samsung Odyssey G5 27″", "Мониторы", 23999, 3, 6),
+    ("Монитор AOC 24G4X 23,8″", "Мониторы", 15999, 4, 12),
+    ("Процессор AMD Ryzen 5 5600", "Комплектующие", 9799, 6, 18),
+    ("Видеокарта MSI GeForce RTX 4060 Ventus 2X", "Комплектующие", 34999, 3, 1),
+    ("Блок питания DeepCool PK650D", "Комплектующие", 5299, 4, 10),
+    ("Оперативная память Kingston FURY Beast 16 ГБ", "Комплектующие", 4599, 8, 20),
+    ("SSD Samsung 990 EVO Plus 1 ТБ", "Накопители", 9999, 5, 15),
+    ("Внешний диск WD Elements 2 ТБ", "Накопители", 8499, 4, 9),
+    ("Мышь Razer DeathAdder Essential", "Мыши", 1999, 8, 26),
+    ("Клавиатура Redragon Kumara", "Клавиатуры", 3799, 5, 10),
+    ("Наушники Apple AirPods 4", "Аудио", 14999, 5, 0),
+    ("Колонка Яндекс Станция Мини 3", "Аудио", 9999, 6, 18),
+    ("Гарнитура HyperX Cloud III", "Аудио", 8499, 3, 8),
+    ("Телевизор TCL 55C655", "Телевизоры", 44999, 2, 5),
+    ("Телевизор Xiaomi TV A Pro 43″", "Телевизоры", 28999, 3, 7),
+    ("Роутер TP-Link Archer AX55", "Сетевое оборудование", 5699, 4, 12),
+    ("Кабель HDMI DEXP 2 м", "Кабели", 599, 10, 36),
+    ("Зарядное устройство Samsung 25 Вт", "Аксессуары", 1999, 10, 3),
+    ("Электрочайник Kitfort КТ-640", "Бытовая техника", 2199, 5, 14),
+    ("Микроволновая печь DEXP MM-20", "Бытовая техника", 6499, 3, 6),
+    ("Робот-пылесос Xiaomi Robot Vacuum S20", "Бытовая техника", 17999, 3, 9),
 ]
 
 
-def fill_demo():
-    with connect() as db:
-        if db.execute("SELECT id FROM products LIMIT 1").fetchone():
-            print("В каталоге уже есть товары. Оставляю данные без изменений.")
-            return
-        now = db.execute("SELECT now() AS time").fetchone()["time"]
-        ids = []
-        def record(index, quantity, time, note):
-            db.execute("""
-                INSERT INTO movements (product_id, quantity, created_at, note)
-                VALUES (%s, %s, %s, %s)
-            """, (ids[index], quantity, time, note))
-
-        for i, product in enumerate(products):
-            row = db.execute("""
-                INSERT INTO products (sku, name, category, price, minimum)
-                VALUES (%s, %s, %s, %s, %s) RETURNING id
-            """, (f"EL-{1001+i}", *product)).fetchone()
-            ids.append(row["id"])
-            record(i, [6, 8, 10, 12][i] if i < 4 else 52, now - timedelta(days=31), "Начальный остаток")
-        for day in range(29, 6, -1):
-            record(4 + day % 8, 12 + day % 6 * 5, now - timedelta(days=day), "Поставка")
-            record(4 + day % 8, -(7 + day % 5 * 4), now - timedelta(days=day), "Продажа")
-        for i, amount in enumerate([6, 7, 8, 9]):
-            record(i, -amount, now - timedelta(days=7), "Продажа")
-        for i, (received, sold) in enumerate(zip([28, 54, 37, 76, 52, 65, 92], [12, 24, 19, 38, 29, 46, 34])):
-            time = now - timedelta(days=6-i)
-            record(i+4, received, time.replace(minute=0, second=0), "Поставка от поставщика")
-            record(i+4, -sold, time, "Продажа в магазине")
-    print("Пример загружен")
+def fill_demo(db):
+    if db.execute("SELECT id FROM products LIMIT 1").fetchone():
+        return
+    now = db.execute("SELECT now() AS time").fetchone()["time"]
+    for i, (name, category, price, minimum, balance) in enumerate(catalog):
+        product = db.execute("""
+            INSERT INTO products (name, category, price, minimum)
+            VALUES (%s, %s, %s, %s) RETURNING id
+        """, (name, category, price, minimum)).fetchone()
+        sold = 1 + (i * 3) % 7
+        delivery = now - timedelta(days=(i * 5) % 7, minutes=i)
+        sale = now - timedelta(days=i % 7, minutes=i)
+        for quantity, time, note in [
+            (sold, now - timedelta(days=8+i%22), "Поставка"),
+            (balance, delivery, "Поставка"),
+            (-sold, sale, "Продажа"),
+        ]:
+            if quantity:
+                db.execute("""
+                    INSERT INTO movements (product_id, quantity, created_at, note)
+                    VALUES (%s, %s, %s, %s)
+                """, (product["id"], quantity, time, note))
 
 
 if __name__ == "__main__":
-    fill_demo()
+    with connect() as db:
+        fill_demo(db)

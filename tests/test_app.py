@@ -1,4 +1,4 @@
-"""Для каждого теста создаю свою пустую схему PostgreSQL."""
+"""Каждый тест работает в отдельной схеме PostgreSQL."""
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -7,36 +7,40 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import app
+import database
 
 
 class WarehouseTests(unittest.TestCase):
     def setUp(self):
         self.schema = "test_" + uuid4().hex
-        with app.connect() as db:
+        with database.connect() as db:
             db.execute("CREATE SCHEMA " + self.schema)
         self.addCleanup(self.drop_schema)
-        original_connect = app.connect
+        original_connect = database.connect
 
         def test_connection():
             db = original_connect()
             db.execute("SET search_path TO " + self.schema)
             return db
 
-        mock = patch("app.connect", test_connection)
+        mock = patch("database.connect", test_connection)
         mock.start()
         self.addCleanup(mock.stop)
-        with app.connect() as db:
+        with database.connect() as db:
             db.execute(Path("schema.sql").read_text(encoding="utf-8"))
 
+            app.create_admin(db)
+
+        app.limiter.reset()
         self.client = app.app.test_client()
         self.assertEqual(self.client.get("/").status_code, 302)
         self.client.get("/login")
-        self.post("/login", password=os.environ["ADMIN_PASSWORD"])
-        self.product = dict(sku="A1", name="Мышь", category="Офис", price="12.50", minimum=2)
+        self.post("/login", username="admin", password=os.environ["ADMIN_PASSWORD"])
+        self.product = dict(name="Мышь", category="Офис", price="12.50", minimum=2)
         self.post("/product", **self.product)
 
     def drop_schema(self):
-        with app.connect() as db:
+        with database.connect() as db:
             db.execute("DROP SCHEMA " + self.schema + " CASCADE")
 
     def post(self, url, **data):
@@ -47,7 +51,7 @@ class WarehouseTests(unittest.TestCase):
         return response.get_data(as_text=True)
 
     def balance(self):
-        with app.connect() as db:
+        with database.connect() as db:
             return db.execute("SELECT balance FROM stock WHERE id=1").fetchone()["balance"]
 
     def test_income_expense(self):
@@ -61,14 +65,16 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(self.balance(), 2)
 
     def test_catalog(self):
-        self.assertIn("уже есть", self.post("/product", **self.product))
+        self.assertIn("100002", self.post("/product", **self.product, sku="100001"))
         self.assertIn("Мышь", self.client.get("/products?q=мышь").get_data(as_text=True))
-        self.post("/product/1", **dict(self.product, name="Мышь USB"))
+        self.post("/product/1", **dict(self.product, sku="NEW", name="Мышь USB"))
+        with database.connect() as db:
+            self.assertEqual(db.execute("SELECT sku FROM products WHERE id=1").fetchone()["sku"], "100001")
         self.assertIn("Мышь USB", self.client.get("/products").get_data(as_text=True))
         self.assertEqual(self.client.post("/movement").status_code, 400)
 
     def test_change_selection(self):
-        self.post("/product", **dict(self.product, sku="A2"))
+        self.post("/product", **dict(self.product, name="Коврик"))
         self.post("/movement?product_id=2", product_id=1, kind="in", quantity=3)
         self.assertEqual(self.balance(), 3)
 
@@ -77,8 +83,8 @@ class WarehouseTests(unittest.TestCase):
 
         def sell():
             try:
-                with app.connect() as db:
-                    app.add_movement(db, 1, "out", 4, "Продажа")
+                with database.connect() as db:
+                    app.add_movement(db, 1, "out", 4, "Продажа", 1)
                 return True
             except ValueError:
                 return False
@@ -87,3 +93,59 @@ class WarehouseTests(unittest.TestCase):
             attempts = [pool.submit(sell), pool.submit(sell)]
             self.assertEqual(sum(task.result() for task in attempts), 1)
         self.assertEqual(self.balance(), 1)
+
+    def test_initial_stock(self):
+        self.post("/product", **self.product, initial=17)
+        with database.connect() as db:
+            row = db.execute("SELECT balance FROM stock WHERE id=2").fetchone()
+            self.assertEqual(row["balance"], 17)
+            row = db.execute("SELECT user_id FROM movements WHERE product_id=2").fetchone()
+            self.assertEqual(row["user_id"], 1)
+
+    def test_registration_access(self):
+        admin = self.client
+        self.client = app.app.test_client()
+        self.client.get("/register")
+        login = dict(username="Store_1", password="Warehouse-123")
+        result = self.post("/register", **login, confirm=login["password"], is_admin=True)
+        self.assertIn("Заявка отправлена", result)
+        self.assertIn("уже занят", self.post("/register", **login, confirm=login["password"]))
+        self.assertIn("ожидает", self.post("/login", **login))
+        self.assertEqual(self.client.get("/history").status_code, 302)
+        employee = self.client
+        self.client = admin
+        self.post("/users/2", status="active")
+        self.client = employee
+        self.assertIn("Обзор склада", self.post("/login", **login))
+        self.assertEqual(employee.get("/users").status_code, 403)
+        with employee.session_transaction() as session:
+            token = session["csrf"]
+        self.assertEqual(employee.post("/users/1", data={"status":"blocked", "csrf":token}).status_code, 403)
+        self.assertIn("store_1", self.post("/movement", product_id=1, kind="in", quantity=4))
+        self.client = admin
+        self.post("/users/2", status="blocked")
+        self.assertEqual(employee.get("/products").status_code, 302)
+        self.post("/users/2", status="active")
+        self.assertEqual(employee.get("/products").status_code, 302)
+
+    def test_rejected_application(self):
+        admin = self.client
+        self.client = app.app.test_client()
+        self.client.get("/register")
+        login = dict(username="worker", password="Warehouse-123")
+        self.post("/register", **login, confirm=login["password"])
+        worker = self.client
+        self.client = admin
+        self.post("/users/2", status="blocked")
+        self.client = worker
+        self.assertIn("Доступ закрыт", self.post("/login", **login))
+
+    def test_demo(self):
+        from demo import catalog, fill_demo
+        with database.connect() as db:
+            db.execute("TRUNCATE movements, products")
+            fill_demo(db)
+            fill_demo(db)
+            rows = db.execute("SELECT name, balance FROM stock ORDER BY id").fetchall()
+            self.assertEqual([(r["name"], r["balance"]) for r in rows],
+                             [(p[0], p[-1]) for p in catalog])

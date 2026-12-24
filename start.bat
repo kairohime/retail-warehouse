@@ -14,7 +14,7 @@ if exist ".pgdata\PG_VERSION" (
 "%PY%" -m flask init-db || goto fail
 if "%1"=="demo" "%PY%" demo.py
 echo http://127.0.0.1:5050
-echo Login password = ADMIN_PASSWORD in .env
+echo Login: admin / ADMIN_PASSWORD in .env
 "%PY%" app.py
 :fail
 pause

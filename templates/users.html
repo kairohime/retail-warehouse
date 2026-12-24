@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+<div class="heading"><h1>Пользователи</h1></div>
+{% if link %}
+<section class="panel invite">
+  <h2>Ссылка для регистрации</h2>
+  <div class="actions">
+    <input id="invite-link" aria-label="Ссылка для регистрации" readonly value="{{ link }}/register">
+    <button id="copy-link">Скопировать</button>
+  </div>
+</section>
+{% endif %}
+<section class="panel members">
+{% for u in rows %}
+  <div class="member">
+    <div class="item"><span class="thumb">{{ icon('user') }}</span>
+      <div>{{ u.username }}<small>Регистрация {{ u.created_at.strftime('%d.%m.%Y · %H:%M') }}</small></div>
+    </div>
+    {% if u.status == 'pending' %}<span class="badge orange">Новая заявка</span>
+    {% elif u.status == 'active' %}<span class="badge green">Доступ открыт</span>
+    {% else %}<span class="badge red">Доступ закрыт</span>{% endif %}
+    <form class="actions" method="post" action="/users/{{ u.id }}">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      {% if u.status != 'active' %}
+      <button name="status" value="active">{{ 'Подтвердить' if u.status=='pending' else 'Восстановить' }}</button>
+      {% endif %}
+      {% if u.status != 'blocked' %}
+      <button class="secondary" name="status" value="blocked">{{ 'Отклонить' if u.status=='pending' else 'Заблокировать' }}</button>
+      {% endif %}
+    </form>
+  </div>
+{% else %}
+<p class="empty">Заявок пока нет. После регистрации сотрудников здесь появятся запросы на доступ.</p>
+{% endfor %}
+</section>
+{% endblock %}

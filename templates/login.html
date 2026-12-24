@@ -1,10 +1,20 @@
 {% extends 'base.html' %}
+{% block title %}{{ 'Регистрация' if registration else 'Вход на склад' }}{% endblock %}
 {% block content %}
 <form class="panel editor login" method="post">
   <span class="tile blue">{{ icon('box',28) }}</span>
-  <h1>Вход на склад</h1>
+  <h1>{{ self.title() }}</h1>
+  {% if registration %}<p>Доступ к складу откроется после подтверждения заявки администратором.</p>{% endif %}
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <label>Пароль кладовщика<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+  <label>Логин<input name="username" value="{{ request.form.username }}" minlength="3" maxlength="32" autocomplete="username" required autofocus></label>
+  <label>Пароль<input type="password" name="password" autocomplete="{{ 'new-password' if registration else 'current-password' }}" required maxlength="128" {% if registration %}minlength="10" placeholder="Не менее 10 символов"{% endif %}></label>
+  {% if registration %}
+  <label>Повторите пароль<input type="password" name="confirm" autocomplete="new-password" required maxlength="128"></label>
+  <button>Отправить заявку {{ icon('arrow',18) }}</button>
+  <a href="/login">Вернуться ко входу</a>
+  {% else %}
   <button>Войти {{ icon('arrow',18) }}</button>
+  <a href="/register">Создать аккаунт</a>
+  {% endif %}
 </form>
 {% endblock %}

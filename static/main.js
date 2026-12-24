@@ -1,6 +1,23 @@
-// Из Flask приходят строки вида [дата, приход, расход].
+const copy = document.querySelector('#copy-link');
+if (copy) {
+  copy.addEventListener('click', async () => {
+    const link = document.querySelector('#invite-link');
+    link.select();
+    try {
+      await navigator.clipboard.writeText(link.value);
+      copy.textContent = 'Скопировано';
+      setTimeout(() => copy.textContent = 'Скопировать', 1800);
+    } catch {
+      copy.textContent = 'Нажмите Ctrl+C';
+    }
+  });
+}
+
+// Данные графика в формате [дата, приход, расход].
 const chart = document.querySelector('#chart');
 if (chart) {
+  const period = document.querySelector('select[name=days]');
+  period.addEventListener('change', () => period.form.submit());
   const rows = JSON.parse(chart.dataset.values);
   const namespace = 'http://www.w3.org/2000/svg';
 
