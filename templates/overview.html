@@ -1,39 +1,48 @@
 {% extends 'base.html' %}
-{% from 'shared.html' import new_movement, item, journal %}
+{% from 'shared.html' import new_movement, journal %}
 {% block title %}Обзор склада{% endblock %}
 {% block content %}
-<div class="heading"><h1>Обзор склада</h1>{{ new_movement() }}</div>
-<div class="cards">
-{% for label, value, symbol, color in [
-('Наименований',stats.total,'box','purple'), ('Единиц товара',stats.units,'stack','violet'),
-('Стоимость запасов',stats.value|money,'money','green'), ('Мало на складе',stats.low,'alert','orange')] %}
-<a class="panel stat" href="/products{{ '?low=1' if symbol=='alert' }}">
-  <span class="tile {{ color }}">{{ icon(symbol,24) }}</span>
-  <div>{{ label }}<b>{{ value }}</b></div>
-</a>
-{% endfor %}
+<div class="heading">
+  <div><h1>Обзор склада</h1>
+    <p class="date">{{ ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'][today.weekday()] }}, {{ today.day }} {{ ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][today.month-1] }} {{ today.year }}</p>
+  </div>
+  {{ new_movement() }}
+</div>
+<div class="metrics">
+  <a href="/products">Стоимость запасов<b>{{ stats.value|money }}</b></a>
+  <a href="/products">Всего единиц<b>{{ stats.units }}</b></a>
+  <a href="/products">Наименований<b>{{ stats.total }}</b></a>
+  <a href="/products?low=1">К пополнению<b>{{ stats.low }} {{ icon('arrow',18) }}</b></a>
 </div>
 <div class="dashboard">
-<section class="panel graph">
-  <div class="section-title"><h2>Движение товаров</h2>
-    <form><select name="days" aria-label="Период">
-      <option value="7">7 дней</option><option value="30" {{ 'selected' if days==30 }}>30 дней</option>
-    </select></form>
-  </div>
-  <div class="legend"><span>Приход</span><span>Расход</span><span>В штуках</span></div>
-  <div id="chart" data-values='{{ chart|tojson }}'></div>
-</section>
-<section class="panel">
-  <div class="section-title"><h2>Нужно пополнить</h2><a href="/products?low=1">Все {{ icon('arrow',16) }}</a></div>
-  {% for row in low %}
-  <a class="low" href="/movement?product_id={{ row.id }}">
-    {{ item(row) }}<span class="badge {{ 'red' if not row.balance else 'orange' }}">{{ row.balance }} шт.</span>
-  </a>
-  {% else %}<p class="empty">Нет товаров для пополнения</p>{% endfor %}
-</section>
+  <section class="graph">
+    <div class="section-title"><h2>Движение товаров</h2>
+      <div class="period">
+        {% for n in [7,30] %}
+        <a href="/?days={{ n }}" {{ 'aria-current=page' if days==n }}>{{ n }} дней</a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="legend">
+      <span>Приход <b id="incoming">{{ chart|sum(attribute=1) }}</b></span>
+      <span>Расход <b id="outgoing">{{ chart|sum(attribute=2) }}</b></span>
+      <span id="interval">За период, шт.</span>
+    </div>
+    <div id="chart" data-values='{{ chart|tojson }}'></div>
+  </section>
+  <section class="restock">
+    <div class="section-title"><h2>Нужно пополнить</h2><a href="/products?low=1">Все {{ icon('arrow',15) }}</a></div>
+    <div class="stock-labels"><span>Товар</span><span>Остаток / мин.</span></div>
+    {% for row in low %}
+    <a class="low" href="/movement?product_id={{ row.id }}" title="Оформить приход · {{ row.name }}">
+      <span>{{ row.name }}<small>{{ row.sku }}</small></span>
+      <span class="threshold"><b class="{{ 'red' if not row.balance else 'orange' }}">{{ row.balance }}</b> / {{ row.minimum }} шт.</span>
+    </a>
+    {% else %}<p class="empty">Нет товаров для пополнения</p>{% endfor %}
+  </section>
 </div>
-<section class="panel">
-  <div class="section-title"><h2>Последние операции</h2><a href="/history">Все операции {{ icon('arrow',16) }}</a></div>
+<section class="recent">
+  <div class="section-title"><h2>Последние операции</h2><a href="/history">Все операции {{ icon('arrow',15) }}</a></div>
   {{ journal(rows) }}
 </section>
 {% endblock %}

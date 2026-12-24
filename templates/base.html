@@ -5,40 +5,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Вход{% endblock %} · Складно</title>
-  <link rel="icon" href="/static/box.svg?v=2" type="image/svg+xml">
+  <link rel="icon" href="/static/box.svg?v=6" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/GolosText.ttf" as="font" type="font/ttf" crossorigin>
   <script src="/static/theme.js"></script>
-  <link rel="stylesheet" href="/static/style.css?v=5">
-  <script defer src="/static/main.js?v=3"></script>
+  <link rel="stylesheet" href="/static/style.css?v=6">
+  <script defer src="/static/main.js?v=6"></script>
 </head>
-<body>
-<header><div class="wrap bar">
-  <a class="brand" href="/"><span>{{ icon('box',26) }}</span>Складно</a>
+<body class="{{ 'workspace' if g.user else 'auth' }}">
+<header>
+  <a class="brand" href="/"><img src="/static/box.svg?v=6" alt="" width="34" height="34">Складно</a>
   {% if g.user %}
-  <nav>
-    {% for url, label, symbol, endpoints in [
-      ('/', 'Обзор', 'overview', ['overview']),
-      ('/products','Товары','box',['products','product','product_status']),
-      ('/history','Операции','history',['history','movement'])] %}
-      <a href="{{ url }}" class="{{ 'active' if request.endpoint in endpoints }}">{{ icon(symbol,18) }}{{ label }}</a>
-    {% endfor %}
+  {% set endpoint = request.endpoint %}
+  <nav aria-label="Основное меню">
+    <small>Склад</small>
+    <a href="/" class="{{ 'active' if endpoint=='overview' }}">{{ icon('overview',18) }}Обзор</a>
+    <a href="/products" class="{{ 'active' if endpoint in ['products','product','product_status'] and not trash }}">{{ icon('box',18) }}Товары</a>
+    <a href="/history" class="{{ 'active' if endpoint in ['history','movement'] }}">{{ icon('history',18) }}Операции</a>
     {% if g.user.is_admin %}
-      <a href="/users" class="{{ 'active' if request.endpoint in ['accounts.users','accounts.activity'] }}">{{ icon('user',18) }}Пользователи</a>
+    <small>Управление</small>
+    <a href="/users" class="{{ 'active' if endpoint=='accounts.users' }}">{{ icon('users',18) }}Пользователи</a>
+    <a href="/users/activity" class="extra {{ 'active' if endpoint=='accounts.activity' }}">{{ icon('log',18) }}Журнал действий</a>
+    <a href="/products?trash=1" class="extra {{ 'active' if trash }}">{{ icon('trash',18) }}Корзина</a>
     {% endif %}
   </nav>
+  {% else %}
+  <img class="warehouse" src="/static/warehouse.svg" alt="">
   {% endif %}
   <div class="theme-switch" role="group" aria-label="Тема оформления">
-    <button type="button" data-theme-choice="light" title="Светлая тема" aria-label="Светлая тема">{{ icon('sun',18) }}</button>
-    <button type="button" data-theme-choice="dark" title="Тёмная тема" aria-label="Тёмная тема">{{ icon('moon',18) }}</button>
+    <button type="button" data-theme-choice="light" title="Светлая тема" aria-label="Светлая тема">{{ icon('sun',16) }}<span>Светлая</span></button>
+    <button type="button" data-theme-choice="dark" title="Тёмная тема" aria-label="Тёмная тема">{{ icon('moon',16) }}<span>Тёмная</span></button>
   </div>
   {% if g.user %}
-  <div class="account"><span>{{ icon('user',19) }}</span><div>{{ g.user.username }}<small>{{ 'Администратор' if g.user.is_admin else 'Сотрудник' }}</small></div></div>
-  <form method="post" action="/logout">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <button class="plain" title="Выйти" aria-label="Выйти">{{ icon('exit') }}</button>
-  </form>
+  <div class="account" title="{{ g.user.username }}">
+    <span>{{ g.user.username[0]|upper }}</span>
+    <div>{{ g.user.username }}<small>{{ 'Администратор' if g.user.is_admin else 'Сотрудник' }}</small></div>
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <button class="plain" title="Выйти" aria-label="Выйти">{{ icon('exit',18) }}</button>
+    </form>
+  </div>
   {% endif %}
-</div></header>
-<main class="wrap">
+</header>
+<main>
   {% for category, message in get_flashed_messages(with_categories=true) %}
   <p role="alert" class="notice {{ category }}">{{ message }}</p>
   {% endfor %}

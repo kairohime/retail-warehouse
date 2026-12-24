@@ -38,68 +38,65 @@ if (copy) {
   });
 }
 
-// Данные графика в формате [дата, приход, расход].
 const chart = document.querySelector('#chart');
 if (chart) {
-  const period = document.querySelector('select[name=days]');
-  period.addEventListener('change', () => period.form.submit());
   const rows = JSON.parse(chart.dataset.values);
-  const namespace = 'http://www.w3.org/2000/svg';
+  const incoming = document.querySelector('#incoming');
+  const outgoing = document.querySelector('#outgoing');
+  const interval = document.querySelector('#interval');
+  const totals = [interval.textContent, incoming.textContent, outgoing.textContent];
+
+  function show(row) {
+    interval.textContent = row === totals ? totals[0] : row[0] + ', шт.';
+    incoming.textContent = row[1];
+    outgoing.textContent = row[2];
+  }
 
   function draw() {
     const width = chart.clientWidth;
-    const height = 206;
-    const svg = document.createElementNS(namespace, 'svg');
-    svg.setAttribute('width', width);
-    svg.setAttribute('height', height);
-    chart.replaceChildren(svg);
-
-    function add(tag, attributes, text = '') {
-      const element = document.createElementNS(namespace, tag);
-      for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-      element.textContent = text;
-      svg.append(element);
-      return element;
-    }
-
-    const max = Math.max(4, ...rows.map(row => Math.max(row[1], row[2])));
-    const step = Math.ceil(max / 4 / (max > 20 ? 5 : 1)) * (max > 20 ? 5 : 1);
+    const max = Math.max(4, ...rows.flatMap(row => row.slice(1)));
+    const step = max > 20 ? Math.ceil(max / 20) * 5 : Math.ceil(max / 4);
     const left = String(step * 4).length * 8 + 14;
-    const x = i => left + i * (width - left - 18) / (rows.length - 1);
-    const y = value => 174 - value * 40 / step;
+    const size = (width - left) / rows.length;
+    const bar = Math.min(24, size * 0.34);
+    const gap = Math.min(4, size * 0.08);
+    const y = number => 192 - number * 44 / step;
 
-    for (let i = 0; i <= 4; i++) {
+    function add(parent, tag, attributes, text = '') {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [key,value] of Object.entries(attributes)) node.setAttribute(key, value);
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    }
+
+    chart.replaceChildren();
+    const svg = add(chart, 'svg', {width, height:223, role:'group', 'aria-label':'Приход и расход по дням'});
+    const pattern = add(svg, 'pattern', {id:'hatch',width:5,height:5,patternUnits:'userSpaceOnUse'});
+    add(pattern, 'rect', {width:5,height:5,fill:'var(--stripe)'});
+    add(pattern, 'path', {d:'M-1 1L1 -1M0 5L5 0M4 6L6 4',stroke:'var(--outgoing)'});
+    for (let i=0; i<=4; i++) {
       const level = y(i * step);
-      add('line', {x1:left, x2:width-18, y1:level, y2:level, stroke:'var(--border)', 'stroke-dasharray':'4 4'});
-      add('text', {x:left-12, y:level+4, 'text-anchor':'end'}, i * step);
+      add(svg,'line',{x1:left,x2:width,y1:level,y2:level,stroke:'var(--line)'});
+      add(svg,'text',{x:left-10,y:level+4,'text-anchor':'end'}, i * step);
     }
 
-    // Две линии на одной шкале. Между точками делаю плавный переход.
-    for (const column of [1, 2]) {
-      const color = column === 1 ? 'var(--incoming)' : 'var(--outgoing)';
-      const gradient = add('linearGradient', {id:'fill'+column, x1:0, y1:0, x2:0, y2:1});
-      for (const offset of [0, 1]) {
-        gradient.append(add('stop', {offset, 'stop-color':color, 'stop-opacity':offset ? 0 : 0.16}));
-      }
-      let path = 'M' + left + ' ' + y(rows[0][column]);
-      for (let i = 1; i < rows.length; i++) {
-        const mid = (x(i-1) + x(i))/2;
-        const previous = y(rows[i-1][column]);
-        const current = y(rows[i][column]);
-        path += ' C' + mid + ' ' + previous + ' ' + mid + ' ' + current + ' ' + x(i) + ' ' + current;
-      }
-      add('path', {d:path+' V174 H'+left+' Z', fill:'url(#fill'+column+')'});
-      add('path', {d:path, stroke:color, 'stroke-width':2.8, fill:'none'});
-      if (rows.length === 7) rows.forEach((row,i) => {
-        add('circle', {cx:x(i), cy:y(row[column]), r:4, fill:color, stroke:'var(--surface)', 'stroke-width':1.6});
-      });
-    }
-    const interval = Math.ceil(rows.length * 52 / (width-left));
+    const every = Math.max(1, Math.ceil(37 / size));
     rows.forEach((row,i) => {
-      if ((rows.length-1-i) % interval === 0)
-        add('text', {x:x(i), y:200, 'text-anchor':'middle'}, row[0]);
-      const region = add('rect', {x:x(i)-(x(1)-left)/2, y:0, width:x(1)-left, height:180, fill:'transparent'});
-      region.append(add('title', {}, row[0] + ' · Приход ' + row[1] + ' · Расход ' + row[2]));
+      const x = left + i * size;
+      const mid = x + size / 2;
+      const group = add(svg,'g',{tabindex:0, 'aria-label':row[0] + '. Приход ' + row[1] + ', расход ' + row[2]});
+      add(group,'rect',{x,y:5,width:size,height:187,class:'highlight'});
+      for (const col of [1,2]) {
+        const top = y(row[col]);
+        add(group,'rect',{x:col===1 ? mid-gap/2-bar : mid+gap/2,y:top,
+          width:bar,height:192-top,rx:Math.min(bar/5,3),fill:col===1 ? 'var(--incoming)' : 'url(#hatch)'});
+      }
+      if ((rows.length-1-i) % every === 0 && mid > left+10) {
+        add(group,'text',{x:Math.min(width-16,mid),y:215,'text-anchor':'middle'},row[0]);
+      }
+      group.onpointerenter = group.onfocus = () => show(row);
+      group.onpointerleave = group.onblur = () => show(totals);
     });
   }
   new ResizeObserver(draw).observe(chart);

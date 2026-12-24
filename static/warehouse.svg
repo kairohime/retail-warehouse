@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 580" fill="none" stroke="#382773" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7">
+  <defs>
+    <pattern id="grid" width="100" height="50" patternUnits="userSpaceOnUse">
+      <path d="M0 0 100 50M0 50 100 0" opacity=".14" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="fade"><stop offset=".45" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+    <mask id="floor"><ellipse cx="320" cy="359" rx="340" ry="230" fill="url(#fade)" stroke="none"/></mask>
+    <g id="carton">
+      <path d="M0 0v-48l50-25 52 26V1L52 26Z" fill="#fafaff"/>
+      <path d="M52 26v-48l50-25V1Z" fill="#c7b9fa"/>
+      <path d="m0-48 52 26M25-60.5l52 26v15"/>
+      <path d="m20-38 10 5 1-13 51-25-10-5-51 25z" fill="#9172e7" stroke="none" transform="translate(0 13)"/>
+      <path d="m6-20 18 9v16L6-4Z" fill="white" stroke-width="1"/>
+      <path d="m9-14 12 6m-12-2 8 4m-8 0 5 2" stroke-width="1"/>
+      <path d="M62 13V4m5 7V0m4 8V-2m4 9V-4m6 7V-7m3 8V-9" stroke-width="2.5"/>
+    </g>
+    <g id="bin">
+      <path d="M0 0v-34l55-27 56 28v34L56 28Z" fill="#8759f6"/>
+      <path d="M56 28V-6l55-27V1Z" fill="#5c32c4"/>
+      <path d="M0-34l55-27 56 28L56-6Z" fill="#a88bf9"/>
+      <path d="m0-27 56 28 55-27"/>
+      <path d="m18-14 19 9V6l-19-9Z" fill="white" stroke-width="1"/>
+      <path d="m71-4 22-11" stroke-width="5"/>
+    </g>
+    <g id="post">
+      <path d="M0 0v-254l5-3 6 3V0L6 3Z" fill="#fcfbff"/>
+      <path d="M6 3v-254l5-3V0Z" fill="#a897df"/>
+      <path d="m0-254 6 3"/>
+      <path d="M3-241V-6" stroke-dasharray="2 10" stroke-width="1"/>
+    </g>
+    <g id="board">
+      <path d="M0 0l76-38 268 134v9l-76 38L0 9Z" fill="#e1dafa"/>
+      <path d="m0 0 268 134 76-38M268 134v9"/>
+      <path d="m0 0 268 134v9L0 9Z" fill="#7850e7"/>
+    </g>
+    <g id="rack">
+      <use xlink:href="#post" x="76" y="-38"/>
+      <use xlink:href="#post" x="205" y="26.5"/>
+      <use xlink:href="#post" x="333" y="90.5"/>
+      <use xlink:href="#board" y="-22"/>
+      <use xlink:href="#carton" x="17" y="-18"/>
+      <use xlink:href="#bin" x="72" y="8"/>
+      <use xlink:href="#bin" x="146" y="45"/>
+      <use xlink:href="#carton" x="207" y="75"/>
+      <use xlink:href="#board" y="-103"/>
+      <use xlink:href="#bin" x="16" y="-99"/>
+      <use xlink:href="#bin" x="77" y="-70"/>
+      <use xlink:href="#carton" x="148" y="-36"/>
+      <use xlink:href="#carton" x="209" y="-6"/>
+      <use xlink:href="#board" y="-184"/>
+      <use xlink:href="#carton" x="17" y="-180"/>
+      <use xlink:href="#carton" x="73" y="-152"/>
+      <use xlink:href="#bin" x="144" y="-116"/>
+      <use xlink:href="#bin" x="205" y="-86"/>
+      <use xlink:href="#post"/>
+      <use xlink:href="#post" x="129" y="64.5"/>
+      <use xlink:href="#post" x="257" y="128.5"/>
+      <path d="M268 128.5l65-107M333 96 268 54M268 47.5l65-106" stroke-width="3"/>
+    </g>
+    <g id="pallet">
+      <path d="M0 0v-18l105-52 120 60V8L120 60Z" fill="#c5b6ec"/>
+      <path d="m0-18 120 60 105-52-120-60Z" fill="#f3efff"/>
+      <path d="m18-9 105-52M39 1.5l105-52M60 12l105-52M81 22.5l105-52M102 33l105-52M120 42v18"/>
+      <path d="M9 4.5v-12l40 20v12m20 10v-12l40 20v12m22 0v-12l32-16v12m19-9v-12l32-16v12" fill="#4a368a"/>
+    </g>
+    <g id="wheel">
+      <ellipse cx="0" cy="0" rx="7" ry="10" transform="rotate(-27)" fill="#493479"/>
+      <ellipse cx="0" cy="0" rx="2" ry="4" transform="rotate(-27)" fill="#c6b5ff"/>
+    </g>
+  </defs>
+  <rect x="0" y="104" width="640" height="476" fill="url(#grid)" mask="url(#floor)" stroke="none"/>
+  <path d="m60 331 283 142 246-123m-424 62 136 68m137-274 147 74-61 30" stroke="#9978f2" stroke-dasharray="9 7" stroke-width="3"/>
+  <path d="m83 318 84-42 304 152-84 42zM364 353l121-60 120 60-121 62zM71 392l114-57 167 84-114 57z" fill="#4d2999" opacity=".12" stroke="none"/>
+  <use xlink:href="#rack" transform="translate(87 301)"/>
+  <g transform="translate(417 329) scale(.78)">
+    <use xlink:href="#pallet"/>
+    <use xlink:href="#carton" x="62" y="-42"/>
+    <use xlink:href="#carton" x="117" y="-14"/>
+    <use xlink:href="#carton" x="10" y="-16"/>
+    <use xlink:href="#carton" x="65" y="12"/>
+    <use xlink:href="#bin" x="65" y="-36"/>
+  </g>
+  <g transform="translate(91 391)">
+    <use xlink:href="#wheel" x="20" y="2"/>
+    <use xlink:href="#wheel" x="139" y="61"/>
+    <use xlink:href="#wheel" x="211" y="26"/>
+    <path d="m0-20 85-42 148 74v10l-85 42L0-10Z" fill="#7243e4"/>
+    <path d="m0-20 85-42 148 74-85 42Z" fill="#b9a2ff"/>
+    <path d="M148 54v10"/>
+    <use xlink:href="#carton" x="28" y="-15"/>
+    <use xlink:href="#bin" x="88" y="15"/>
+    <use xlink:href="#carton" x="28" y="-63"/>
+    <path d="M6-18v-64q0-9 7-13l54-27q12-6 12 9v54" stroke-width="8"/>
+    <path d="M6-18v-64q0-9 7-13l54-27q12-6 12 9v54" stroke="#d3c7ff" stroke-width="4"/>
+    <path d="m21-99 37-18.5" stroke-width="10"/>
+  </g>
+</svg>

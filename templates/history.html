@@ -2,7 +2,7 @@
 {% from 'shared.html' import new_movement, journal %}
 {% block title %}Операции{% endblock %}
 {% block content %}
-<div class="heading"><h1>Операции</h1>{{ new_movement() }}</div>
+<div class="heading"><h1>Операции <span class="count">{{ rows|length }}</span></h1>{{ new_movement() }}</div>
 <section class="panel">
 <form class="filters">
   <input type="search" name="q" value="{{ q }}" placeholder="Товар, артикул или комментарий" aria-label="Поиск операций">

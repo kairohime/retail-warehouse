@@ -31,16 +31,12 @@
   </form>
 </section>
 {% if rows %}
-<div class="cards">
-  {% for title, value, symbol, color in [
-    ('Всего действий',rows[0].total,'history','purple'),
-    ('Приход, шт.',rows[0].incoming,'in','green'),
-    ('Расход, шт.',rows[0].outgoing,'out','orange'),
-    ('Действий с товарами',rows[0].cards,'edit','violet')] %}
-  <div class="panel stat"><span class="tile {{ color }}">{{ icon(symbol,23) }}</span>
-    <div>{{ title }}<b>{{ value }}</b></div>
-  </div>
-  {% endfor %}
+<div class="metrics">
+
+  <div>Всего действий<b>{{ rows[0].total }}</b></div>
+  <div>Приход, шт.<b>{{ rows[0].incoming }}</b></div>
+  <div>Расход, шт.<b>{{ rows[0].outgoing }}</b></div>
+  <div>Действий с товарами<b>{{ rows[0].cards }}</b></div>
 </div>
 {% endif %}
 <section class="panel activity-list">

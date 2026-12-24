@@ -87,7 +87,7 @@ def overview():
         row = by_day.get(day, {})
         chart.append([day.strftime("%d.%m"), row.get("incoming", 0), row.get("outgoing", 0)])
     return render_template("overview.html", stats=stats, low=low, rows=recent,
-                           chart=chart, days=days)
+                           chart=chart, days=days, today=today)
 
 
 @app.get("/products")

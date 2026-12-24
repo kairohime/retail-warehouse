@@ -15,21 +15,21 @@
 {% endmacro %}
 
 {% macro item(row) %}
-<div class="item"><span class="thumb">{{ icon('Колонка' if row.name.startswith('Колонка') else row.category, 21) }}</span>
+<div class="item">
 <div>{{ row.name }}<small>{{ row.sku }}</small></div></div>
 {% endmacro %}
 
 {% macro journal(rows) %}
 <div class="scroll"><table class="journal">
-<thead><tr><th>Дата и время</th><th>Товар</th><th>Операция</th><th>Количество</th><th>Комментарий</th></tr></thead>
+<thead><tr><th>Дата и время</th><th>Товар</th><th>Операция</th><th class="quantity">Количество</th><th>Комментарий</th></tr></thead>
 <tbody>
 {% for row in rows %}
 {% set incoming = row.quantity > 0 %}
 <tr>
-<td>{{ row.created_at.strftime('%d.%m.%Y · %H:%M') }}</td>
+<td><time>{{ row.created_at.strftime('%d.%m.%Y') }} <span>{{ row.created_at.strftime('%H:%M') }}</span></time></td>
 <td>{{ item(row) }}</td>
 <td><span class="badge {{ 'green' if incoming else 'orange' }}">{{ icon('in' if incoming else 'out',15) }}{{ 'Приход' if incoming else 'Расход' }}</span></td>
-<td><strong>{{ '%+d'|format(row.quantity) }} шт.</strong></td>
+<td class="quantity">{{ '%+d'|format(row.quantity) }} шт.</td>
 <td class="note">{{ row.note or '—' }}{% if row.username %}<small>{{ row.username }}</small>{% endif %}</td>
 </tr>
 {% else %}<tr><td class="empty" colspan="5">Операций нет</td></tr>{% endfor %}
