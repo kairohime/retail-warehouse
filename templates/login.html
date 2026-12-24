@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<form class="panel editor login" method="post">
+  <span class="tile blue">{{ icon('box',28) }}</span>
+  <h1>Вход на склад</h1>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Пароль кладовщика<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+  <button>Войти {{ icon('arrow',18) }}</button>
+</form>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from 'shared.html' import item %}
+{% block title %}Товары{% endblock %}
+{% block content %}
+<div class="heading"><h1>Товары</h1><a class="button" href="/product">{{ icon('plus') }}Добавить товар</a></div>
+<section class="panel">
+<form class="filters">
+  <input type="search" name="q" value="{{ q }}" placeholder="Название или артикул" aria-label="Поиск товара">
+  <select name="category" aria-label="Категория"><option value="">Все категории</option>
+  {% for c in categories %}<option {{ 'selected' if c.category==category }}>{{ c.category }}</option>{% endfor %}
+  </select>
+  <label><input type="checkbox" name="low" value="1" {{ 'checked' if low }}> Нужно пополнить</label>
+  <button>{{ icon('search',17) }}Найти</button><a href="/products">Сбросить</a>
+</form>
+<div class="scroll"><table class="catalog">
+<thead><tr><th>Товар</th><th>Категория</th><th>Цена</th><th>Остаток</th><th>Минимум</th><th>Действия</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr>
+  <td>{{ item(row) }}</td><td>{{ row.category }}</td><td>{{ row.price|money }}</td>
+  <td><span class="badge {{ 'green' if row.balance>row.minimum else 'orange' if row.balance else 'red' }}">{{ row.balance }} шт.</span></td>
+  <td>{{ row.minimum }} шт.</td>
+  <td><div class="actions"><a href="/movement?product_id={{ row.id }}">Операция</a>
+  <a href="/product/{{ row.id }}" title="Изменить" aria-label="Изменить {{ row.name }}">{{ icon('edit',17) }}</a></div></td>
+</tr>
+{% else %}<tr><td class="empty" colspan="6">Товары не найдены</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

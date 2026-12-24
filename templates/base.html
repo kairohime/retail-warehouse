@@ -1,0 +1,36 @@
+{% from 'icons.html' import icon %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Вход{% endblock %} · Складно</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/main.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="/"><span>{{ icon('box',26) }}</span>Складно</a>
+  {% if session.logged_in %}
+  <nav>
+    {% for url, label, symbol, endpoints in [
+      ('/', 'Обзор', 'overview', ['overview']),
+      ('/products','Товары','box',['products','product']),
+      ('/history','Операции','history',['history','movement'])] %}
+      <a href="{{ url }}" class="{{ 'active' if request.endpoint in endpoints }}">{{ icon(symbol,18) }}{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="account"><span>{{ icon('user',19) }}</span>Кладовщик</div>
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="plain" title="Выйти" aria-label="Выйти">{{ icon('exit') }}</button>
+  </form>
+  {% endif %}
+</div></header>
+<main class="wrap">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+  <p role="alert" class="notice {{ category }}">{{ message }}</p>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body></html>

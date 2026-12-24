@@ -1,0 +1,24 @@
+{% macro icon(name, size=20) -%}
+{% set paths = {
+'overview':'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+'box':'M12 2 2.8 7v10l9.2 5 9.2-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5v4',
+'history':'M3 7h17l-4-4 M21 17H4l4 4 M20 7l-4 4 M4 17l4-4',
+'plus':'M5 12h14 M12 5v14',
+'exit':'M10 3H4v18h6 M9 12h12 M16 7l5 5-5 5',
+'stack':'M12 3 2 8l10 5 10-5z M2 12l10 5 10-5 M2 16l10 5 10-5',
+'money':'M8 21V3h6a5 5 0 0 1 0 10H5 M5 17h10',
+'alert':'M10.3 4a2 2 0 0 1 3.4 0L22 18a2 2 0 0 1-1.7 3H3.7A2 2 0 0 1 2 18z M12 10v4 M12 17v.2',
+'arrow':'M4 12h16 M14 6l6 6-6 6',
+'search':'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+'edit':'M15 5l4 4 M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16z',
+'in':'M18 6 6 18 M6 8v10h10',
+'out':'M6 18 18 6 M8 6h10v10',
+'user':'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
+'Аудио':'M3 16v-4a9 9 0 0 1 18 0v4 M3 13h5v8H6a3 3 0 0 1-3-3z M21 13h-5v8h2a3 3 0 0 0 3-3z',
+'Мыши':'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0z M12 6v4',
+'Клавиатуры':'M2 5h20v14H2z M6 9h.1 M10 9h.1 M14 9h.1 M18 9h.1 M6 12h.1 M10 12h.1 M14 12h.1 M18 12h.1 M8 15h8',
+'Мониторы':'M2 4h20v13H2z M12 17v4 M8 21h8',
+'Колонка':'M5 2h14v20H5z M12 6h.1 M16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0'
+} %}
+<svg aria-hidden="true" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ paths.get(name,paths.box) }}"/></svg>
+{%- endmacro %}

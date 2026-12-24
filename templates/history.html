@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% from 'shared.html' import new_movement, journal %}
+{% block title %}Операции{% endblock %}
+{% block content %}
+<div class="heading"><h1>Операции</h1>{{ new_movement() }}</div>
+<section class="panel">
+<form class="filters">
+  <input type="search" name="q" value="{{ q }}" placeholder="Товар, артикул или комментарий" aria-label="Поиск операций">
+  <select name="kind" aria-label="Тип операции">
+    <option value="">Все операции</option>
+    <option value="in" {{ 'selected' if kind=='in' }}>Приход</option>
+    <option value="out" {{ 'selected' if kind=='out' }}>Расход</option>
+  </select>
+  <button>{{ icon('search',17) }}Найти</button><a href="/history">Сбросить</a>
+</form>
+{{ journal(rows) }}
+</section>
+{% endblock %}
