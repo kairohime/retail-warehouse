@@ -204,7 +204,7 @@ td.quantity,.regular { color: var(--text) }
 /* Формы и вход */
 .editor { display: grid; grid-template-columns: 100%; gap: 19px; max-width: 530px; margin: 14px auto }
 .editor h1 { margin-bottom: 8px }
-.editor label { display: block; font-size: 13px; font-weight: 520 }
+.editor label:not([hidden]) { display: block; font-size: 13px; font-weight: 520 }
 .editor input:not([type=radio]),.editor select { width: 100%; font-size: 14px; display: block; margin-top: 7px; padding: 11px 12px }
 .editor small { margin-top: -11px }
 .editor .item small { margin-top: 4px }
