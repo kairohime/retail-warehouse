@@ -102,6 +102,26 @@ class WarehouseTests(unittest.TestCase):
             row = db.execute("SELECT user_id FROM movements WHERE product_id=2").fetchone()
             self.assertEqual(row["user_id"], 1)
 
+    def test_create_during_receipt(self):
+        response = self.post("/movement", source="new", kind="in", product_id=1,
+                             name="Термокружка", category="Посуда", price="350,50",
+                             minimum=3, quantity=12, note="Первая поставка")
+        self.assertIn("Термокружка", response)
+        self.assertIn("Первая поставка", response)
+        self.assertEqual(self.balance(), 0)
+        with database.connect() as db:
+            item = db.execute("SELECT * FROM stock WHERE sku='100002'").fetchone()
+            self.assertEqual(item["balance"], 12)
+            self.assertEqual(item["category"], "Посуда")
+            self.assertEqual(str(item["price"]), "350.50")
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM movements").fetchone()["n"], 1)
+
+    def test_failed_receipt_leaves_no_product(self):
+        for kind, quantity in [("out", 1), ("in", 0), ("in", -2)]:
+            self.post("/movement", source="new", kind=kind, quantity=quantity, **self.product)
+        with database.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM products").fetchone()["n"], 1)
+
     def test_registration_access(self):
         admin = self.client
         self.client = app.app.test_client()

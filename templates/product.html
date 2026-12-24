@@ -1,14 +1,11 @@
 {% extends 'base.html' %}
+{% from 'shared.html' import product_fields %}
 {% block title %}{{ 'Изменить товар' if sku else 'Новый товар' }}{% endblock %}
 {% block content %}
 <form class="panel editor" method="post">
   <h1>{{ self.title() }}</h1>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <label>Название<input name="name" maxlength="100" required value="{{ item.name }}"></label>
-  <small>{{ 'Артикул ' ~ sku if sku else 'Артикул будет присвоен автоматически' }}</small>
-  <label>Категория<input name="category" maxlength="50" required value="{{ item.category }}"></label>
-  <label>Цена за штуку, ₽<input type="number" step="0.01" min="0" max="9999999999.99" name="price" required value="{{ item.price }}"></label>
-  <label>Минимальный остаток, шт.<input type="number" min="0" max="1000000000" name="minimum" required value="{{ item.minimum|default(5) }}"></label>
+  {{ product_fields(item, sku) }}
   {% if not sku %}<label>Начальный остаток, шт.<input type="number" min="0" max="1000000000" name="initial" required value="{{ item.initial|default(0) }}"></label>{% endif %}
   <div class="actions"><button>Сохранить</button><a href="/products">Отмена</a></div>
 </form>

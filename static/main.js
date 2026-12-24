@@ -1,3 +1,28 @@
+const source = document.querySelector('.product-source');
+if (source) {
+  const form = source.closest('form');
+  const catalog = form.querySelector('#catalog-item');
+  const fields = form.querySelector('#new-item');
+  const expense = form.querySelector('[value="out"]');
+  const submit = form.querySelector('[type="submit"]');
+  let previousKind = form.elements.kind.value;
+
+  function showProductFields() {
+    const custom = form.elements.source.value === 'new';
+    catalog.hidden = custom;
+    form.elements.product_id.disabled = custom;
+    fields.hidden = !custom;
+    fields.disabled = !custom;
+    if (custom) previousKind = form.elements.kind.value;
+    form.elements.kind.value = custom ? 'in' : previousKind;
+    expense.disabled = custom;
+    submit.textContent = custom ? 'Добавить и оприходовать' : 'Провести операцию';
+  }
+
+  source.addEventListener('change', showProductFields);
+  showProductFields();
+}
+
 const copy = document.querySelector('#copy-link');
 if (copy) {
   copy.addEventListener('click', async () => {

@@ -136,6 +136,20 @@ input,select { accent-color: var(--primary); color: inherit; font: inherit; bord
 .switch { gap: 24px }
 .switch label { cursor: pointer }
 .switch input { margin: 0 8px 0 0 }
+.switch label:has(:disabled) { color: var(--muted); cursor: not-allowed }
+.stock-actions { gap: 10px; flex-wrap: wrap }
+.button.add-product { color: var(--primary); background: var(--tint) }
+.button.add-product:hover { box-shadow: inset 0 0 0 1px var(--primary) }
+.product-source { display: flex; padding: 4px; background: var(--soft); border-radius: 12px }
+.product-source label {
+  display: flex; position: relative; flex: 1; align-items: center; justify-content: center;
+  padding: 11px 2px; gap: 6px; border-radius: 9px; color: var(--secondary); cursor: pointer;
+}
+.product-source input { position: absolute; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.product-source label:has(:checked) { background: var(--accent); color: white }
+.product-source label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 1px }
+#new-item { border: 0; padding: 0; margin: 0; min-width: 0 }
+#new-item:not([hidden]) { display: grid; gap: 16px }
 .login { margin-top: 10vh; width: min(100%,400px) }
 .notice { padding: 14px 20px; border-radius: 10px; margin-bottom: 20px }
 .login a { text-align: center }
@@ -208,6 +222,10 @@ input,select { accent-color: var(--primary); color: inherit; font: inherit; bord
   .catalog .actions a { padding: 6px 0 }
 }
 @media (max-width: 380px) {
+  .stock-actions { width: 100%; gap: 6px }
+  .stock-actions .button { flex: 1; padding-inline: 5px }
+  .stock-actions svg { display: none }
+  .product-source label { font-size: 13px }
   .bar { column-gap: 6px }
   .brand { font-size: 20px; gap: 6px }
   .account { display: none }

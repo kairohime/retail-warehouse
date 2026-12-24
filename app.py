@@ -106,6 +106,29 @@ def products():
                            q=q, category=category, low=low)
 
 
+def product_values(form):
+    name = form.get("name", "").strip()
+    category = form.get("category", "").strip()
+    if not (0 < len(name) <= 100 and 0 < len(category) <= 50):
+        raise ValueError("Укажите название и категорию товара.")
+    try:
+        price = Decimal(form.get("price", "").replace(",", "."))
+        minimum = int(form.get("minimum", 5))
+        if not (price.is_finite() and 0 <= price < 10**10 and
+                price == round(price, 2) and 0 <= minimum <= 10**9):
+            raise ValueError
+    except (ValueError, InvalidOperation):
+        raise ValueError("Проверьте цену и минимальный остаток.") from None
+    return name, category, price, minimum
+
+
+def create_product(db, values):
+    return db.execute("""
+        INSERT INTO products (name, category, price, minimum)
+        VALUES (%s, %s, %s, %s) RETURNING id, sku
+    """, values).fetchone()
+
+
 @app.route("/product", methods=["GET", "POST"])
 @app.route("/product/<int:product_id>", methods=["GET", "POST"])
 def product(product_id=None):
@@ -120,24 +143,12 @@ def product(product_id=None):
         if request.method == "POST":
             item = request.form
             try:
-                name = item["name"].strip()
-                category = item["category"].strip()
-                price = Decimal(item["price"].replace(",", "."))
-                minimum = int(item["minimum"])
-                if not (0 < len(name) <= 100 and 0 < len(category) <= 50):
-                    raise ValueError
-                if not (price.is_finite() and 0 <= price < 10**10 and
-                        price == round(price, 2) and 0 <= minimum <= 10**9):
-                    raise ValueError
-                values = (name, category, price, minimum)
+                values = product_values(item)
                 if product_id is None:
                     initial = int(item.get("initial", 0))
                     if not 0 <= initial <= 10**9:
                         raise ValueError
-                    row = db.execute("""
-                        INSERT INTO products (name, category, price, minimum)
-                        VALUES (%s, %s, %s, %s) RETURNING id, sku
-                    """, values).fetchone()
+                    row = create_product(db, values)
                     sku = row["sku"]
                     if initial:
                         add_movement(db, row["id"], "in", initial, "Начальный остаток", g.user["id"])
@@ -147,7 +158,7 @@ def product(product_id=None):
                     """, values + (product_id,))
                 flash(f"Товар сохранён. Артикул {sku}", "success")
                 return redirect(url_for("products"))
-            except (ValueError, InvalidOperation):
+            except ValueError:
                 flash("Проверьте название, категорию, цену и количество.", "error")
     return render_template("product.html", item=item, sku=sku)
 
@@ -186,19 +197,29 @@ def add_movement(db, product_id, kind, quantity, note, user_id):
 def movement():
     data = request.form if request.method == "POST" else request.args
     selected = data.get("product_id", type=int)
+    custom = data.get("source") == "new"
     if request.method == "POST":
         try:
             quantity = request.form.get("quantity", 0, type=int)
+            kind = request.form.get("kind")
+            message = "Операция проведена"
             with database.connect() as db:
-                add_movement(db, selected, request.form.get("kind"), quantity,
+                if custom:
+                    if kind != "in":
+                        raise ValueError("Для нового товара сначала оформите приход.")
+                    # Карточка и первый приход сохраняются одной транзакцией.
+                    product = create_product(db, product_values(request.form))
+                    selected = product["id"]
+                    message = f"Товар добавлен. Артикул {product['sku']}. Приход проведён."
+                add_movement(db, selected, kind, quantity,
                              request.form.get("note", "").strip(), g.user["id"])
-            flash("Операция проведена", "success")
+            flash(message, "success")
             return redirect(url_for("history"))
         except ValueError as error:
             flash(str(error), "error")
     with database.connect() as db:
         items = db.execute("SELECT * FROM stock ORDER BY name").fetchall()
-    return render_template("movement.html", items=items, selected=selected)
+    return render_template("movement.html", items=items, selected=selected, custom=custom or not items)
 
 
 if __name__ == "__main__":

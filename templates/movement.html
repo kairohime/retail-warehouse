@@ -1,24 +1,33 @@
 {% extends 'base.html' %}
+{% from 'shared.html' import product_fields %}
 {% block title %}Новая операция{% endblock %}
 {% block content %}
 <form class="panel editor" method="post">
   <h1>Новая операция</h1>
-  {% if items %}
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <div class="product-source" role="group" aria-label="Выбор товара">
+    {% if items %}
+    <label><input type="radio" name="source" value="catalog" {{ 'checked' if not custom }}>{{ icon('box',17) }}Из каталога</label>
+    {% endif %}
+    <label><input type="radio" name="source" value="new" {{ 'checked' if custom }}>{{ icon('plus',17) }}Свой товар</label>
+  </div>
   <div class="switch">
   {% for kind, label in [('in','Приход'),('out','Расход')] %}
-    <label><input type="radio" name="kind" value="{{ kind }}" {{ 'checked' if request.form.get('kind','in')==kind }}>{{ label }}</label>
+    <label><input type="radio" name="kind" value="{{ kind }}" {{ 'checked' if ('in' if custom else request.form.get('kind','in'))==kind }} {{ 'disabled' if custom and kind=='out' }}>{{ label }}</label>
   {% endfor %}
   </div>
-  <label>Товар<select name="product_id" required>
+  <label id="catalog-item" {{ 'hidden' if custom }}>Товар<select name="product_id" required {{ 'disabled' if custom }}>
     <option value="">Выбери товар</option>
     {% for p in items %}
     <option value="{{ p.id }}" {{ 'selected' if p.id==selected }}>{{ p.name }} · {{ p.sku }} · {{ p.balance }} шт.</option>
     {% endfor %}
   </select></label>
+  <fieldset id="new-item" {{ 'hidden disabled' if not custom }}>
+    {{ product_fields(request.form) }}
+  </fieldset>
   <label>Количество, шт.<input name="quantity" type="number" min="1" max="1000000000" required value="{{ request.form.get('quantity',1) }}"></label>
   <label>Комментарий<input name="note" maxlength="200" value="{{ request.form.note }}" placeholder="Например, продажа в магазине"></label>
-  <div class="actions"><button>Провести операцию</button><a href="/history">Отмена</a></div>
-  {% else %}<a href="/product">Сначала добавь товар →</a>{% endif %}
+  <div class="actions"><button type="submit">{{ 'Добавить и оприходовать' if custom else 'Провести операцию' }}</button><a href="/history">Отмена</a></div>
+  <noscript><a href="/product">Добавить товар с начальным остатком</a></noscript>
 </form>
 {% endblock %}
