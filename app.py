@@ -4,7 +4,6 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
-from waitress import serve
 
 import database
 from accounts import PROFILE_REQUEST_LIMIT, SessionCookie, accounts, create_admin, limiter
@@ -339,4 +338,5 @@ def movement():
 
 
 if __name__ == "__main__":
-    serve(app, host="127.0.0.1", port=5050, max_request_body_size=PROFILE_REQUEST_LIMIT)
+    from start import run_server
+    run_server(app, PROFILE_REQUEST_LIMIT)
