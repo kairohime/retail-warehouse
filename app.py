@@ -93,8 +93,6 @@ def overview():
 @app.get("/products")
 def products():
     trash = request.args.get("trash") == "1"
-    if trash and not g.user["is_admin"]:
-        abort(403)
     q = request.args.get("q", "").strip()
     category = request.args.get("category", "")
     low = not trash and request.args.get("low") == "1"
@@ -115,8 +113,6 @@ def products():
 
 @app.route("/product/<int:product_id>/<any(delete,restore):action>", methods=["GET", "POST"])
 def product_status(product_id, action):
-    if not g.user["is_admin"]:
-        abort(403)
     deleting = action == "delete"
     back = "/products" if deleting else "/products?trash=1"
     with database.connect() as db:
@@ -143,7 +139,7 @@ def product_status(product_id, action):
                 status = "перемещён в корзину" if deleting else "восстановлен"
                 flash(f"Товар «{item['name']}» {status}.", "success")
                 return redirect(back)
-    return render_template("product_status.html", item=item, deleting=deleting, back=back)
+    return render_template("product_status.html", item=item, deleting=deleting, back=back, trash=not deleting)
 
 
 def product_values(form):

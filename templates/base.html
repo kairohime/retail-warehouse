@@ -25,8 +25,8 @@
     <small>Управление</small>
     <a href="/users" class="{{ 'active' if endpoint=='accounts.users' }}">{{ icon('users',18) }}Пользователи</a>
     <a href="/users/activity" class="extra {{ 'active' if endpoint=='accounts.activity' }}">{{ icon('log',18) }}Журнал действий</a>
-    <a href="/products?trash=1" class="extra {{ 'active' if trash }}">{{ icon('trash',18) }}Корзина</a>
     {% endif %}
+    <a href="/products?trash=1" class="{{ 'extra' if g.user.is_admin }} {{ 'active' if trash }}">{{ icon('trash',18) }}Корзина</a>
   </nav>
   {% else %}
   <img class="warehouse" src="/static/warehouse.svg" alt="">

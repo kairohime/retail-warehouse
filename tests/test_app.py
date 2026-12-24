@@ -141,16 +141,25 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(employee.get("/users/activity?user_id=1").status_code, 403)
         with employee.session_transaction() as session:
             token = session["csrf"]
-        self.assertEqual(employee.get("/products?trash=1").status_code, 403)
-        self.assertNotIn("/delete", employee.get("/products").get_data(as_text=True))
+        self.assertIn("/product/1/delete", employee.get("/products").get_data(as_text=True))
+        self.assertIn("/products?trash=1", employee.get("/").get_data(as_text=True))
         for action in ("delete", "restore"):
             path = f"/product/1/{action}"
-            self.assertEqual(employee.get(path).status_code, 403)
-            self.assertEqual(employee.post(path, data={"csrf":token, "balance":0}).status_code, 403)
+            self.assertEqual(employee.get(path).status_code, 200)
+            self.post(path, balance=0)
+            log = admin.get(f"/users/activity?user_id=2&kind={action}").get_data(as_text=True)
+            self.assertIn("Артикул 100001", log)
+            if action == "delete":
+                for client in (admin, employee):
+                    self.assertIn("/product/1/restore", client.get("/products?trash=1").get_data(as_text=True))
+        self.assertEqual(self.balance(), 0)
         self.assertEqual(employee.post("/users/1", data={"status":"blocked", "csrf":token}).status_code, 403)
         self.assertIn("store_1", self.post("/movement", product_id=1, kind="in", quantity=4))
         self.client = admin
         self.post("/users/2", status="blocked")
+        self.assertEqual(employee.get("/products?trash=1").status_code, 302)
+        self.assertEqual(employee.post("/product/1/delete", data={"csrf":token, "balance":4}).status_code, 302)
+        self.assertEqual(self.balance(), 4)
         log = admin.get("/users/activity?user_id=2").get_data(as_text=True)
         self.assertIn("+4 шт.", log)
         self.assertIn("Остаток: 0 → 4 шт.", log)

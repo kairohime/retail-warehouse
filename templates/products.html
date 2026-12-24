@@ -7,7 +7,7 @@
   {% if trash %}
     <a class="button add-product" href="/products">{{ icon('box') }}К товарам</a>
   {% else %}
-    {% if g.user.is_admin %}<a class="button add-product" href="/products?trash=1">{{ icon('trash',18) }}Корзина</a>{% endif %}
+    <a class="button add-product" href="/products?trash=1">{{ icon('trash',18) }}Корзина</a>
     <a class="button" href="/product">{{ icon('plus') }}Добавить товар</a>
   {% endif %}
   </div>
@@ -36,7 +36,7 @@
   <td class="numeric">{{ row.minimum }} шт.</td>
   <td><div class="actions"><a href="/movement?product_id={{ row.id }}">Операция</a>
   <a href="/product/{{ row.id }}" title="Изменить" aria-label="Изменить {{ row.name }}">{{ icon('edit',17) }}</a>
-  {% if g.user.is_admin %}<a class="delete-link" title="Удалить товар" href="/product/{{ row.id }}/delete" aria-label="Удалить {{ row.name }}">{{ icon('trash',17) }} Удалить</a>{% endif %}
+  <a class="delete-link" title="Удалить товар" href="/product/{{ row.id }}/delete" aria-label="Удалить {{ row.name }}">{{ icon('trash',17) }} Удалить</a>
   </div></td>
   {% endif %}
 </tr>
