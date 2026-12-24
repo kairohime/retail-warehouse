@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Удалить товар?' if deleting else 'Восстановить товар?' }}{% endblock %}
+{% block content %}
+<form method="post" class="panel editor status-form">
+  <h1>{{ self.title() }}</h1>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="balance" value="{{ item.balance }}">
+  <div class="item"><span class="thumb">{{ icon('box') }}</span>
+    <div>{{ item.name }}<small>Артикул {{ item.sku }} · {{ item.category }}</small></div>
+  </div>
+  <strong>Остаток {{ item.balance }} шт. на сумму {{ (item.price * item.balance)|money }}</strong>
+  {% if deleting %}
+  <p>Товар переместится в корзину. Его остаток и стоимость перестанут учитываться в сводке склада. История операций сохранится.</p>
+  {% else %}
+  <p>Товар вернётся в каталог с тем же артикулом и остатком. Его снова можно будет выбрать при оформлении операций.</p>
+  {% endif %}
+  <div class="actions">
+    <button class="{{ 'danger' if deleting }}">{{ icon('trash' if deleting else 'restore',18) }}{{ 'Удалить товар' if deleting else 'Восстановить' }}</button>
+    <a href="{{ back }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

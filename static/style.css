@@ -165,6 +165,14 @@ input,select { accent-color: var(--primary); color: inherit; font: inherit; bord
 .member button { padding: 10px 14px }
 .member .secondary { background: var(--soft); color: var(--secondary) }
 .member-log { min-width: 180px }
+.catalog .delete-link { color: #b52e47 }
+[data-theme="dark"] .catalog .delete-link { color: #ff95aa }
+.catalog td:first-child { white-space: normal; min-width: 170px }
+.catalog .actions { gap: 14px }
+.status-form p { line-height: 1.5; color: var(--secondary) }
+.status-form .actions { flex-wrap: wrap }
+.danger { background: #be2846 }
+.danger:hover { background: #a01c37 }
 .activity { margin-bottom: 20px }
 .activity .filters { align-items: flex-end; gap: 14px }
 .activity label { color: var(--muted); font-size: 13px; min-width: 0 }
@@ -247,7 +255,10 @@ input,select { accent-color: var(--primary); color: inherit; font: inherit; bord
   td.note,.journal td:first-child { font-size: 13px; color: var(--muted) }
   .journal td:first-child,.journal td.note { grid-column: 1/-1 }
   .journal td.note { grid-row: 4 }
-  .catalog td:nth-child(5)::before { content: 'Мин. ' }
+  .catalog td:first-child { min-width: 0 }
+  .catalog td:nth-child(5):not(.deleted-at)::before { content: 'Мин. ' }
+  .catalog .deleted-at { grid-column: 1/-1; color: var(--muted) }
+  .deleted-at::before { content: 'Удалён ' }
   .catalog td:last-child { grid-column: 1/-1 }
   .catalog .actions { justify-content: space-between }
   .catalog .actions a { padding: 6px 0 }

@@ -141,6 +141,12 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(employee.get("/users/activity?user_id=1").status_code, 403)
         with employee.session_transaction() as session:
             token = session["csrf"]
+        self.assertEqual(employee.get("/products?trash=1").status_code, 403)
+        self.assertNotIn("/delete", employee.get("/products").get_data(as_text=True))
+        for action in ("delete", "restore"):
+            path = f"/product/1/{action}"
+            self.assertEqual(employee.get(path).status_code, 403)
+            self.assertEqual(employee.post(path, data={"csrf":token, "balance":0}).status_code, 403)
         self.assertEqual(employee.post("/users/1", data={"status":"blocked", "csrf":token}).status_code, 403)
         self.assertIn("store_1", self.post("/movement", product_id=1, kind="in", quantity=4))
         self.client = admin
@@ -164,6 +170,32 @@ class WarehouseTests(unittest.TestCase):
         self.post("/users/2", status="blocked")
         self.client = worker
         self.assertIn("Доступ закрыт", self.post("/login", **login))
+
+    def test_delete_restore(self):
+        self.post("/movement", product_id=1, kind="in", quantity=7, note="Партия 11")
+        self.assertIn("Удалить товар?", self.client.get("/product/1/delete").get_data(as_text=True))
+        self.assertEqual(self.balance(), 7)
+        self.assertEqual(self.client.post("/product/1/delete", data={"balance":7}).status_code, 400)
+        self.assertIn("Остаток изменился", self.post("/product/1/delete", balance=5))
+        self.assertEqual(self.balance(), 7)
+        self.post("/product/1/delete", balance=7)
+        self.assertNotIn("Мышь", self.client.get("/products").get_data(as_text=True))
+        self.assertNotIn("Мышь", self.client.get("/movement").get_data(as_text=True))
+        self.assertIn("Мышь", self.client.get("/products?trash=1&q=100001").get_data(as_text=True))
+        self.assertIn("Партия 11", self.client.get("/history").get_data(as_text=True))
+        self.assertIn("Товар недоступен", self.post("/movement", product_id=1, kind="in", quantity=5))
+        self.assertEqual(self.client.get("/product/1").status_code, 404)
+        self.post("/product/1/delete", balance=7)
+        with database.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM stock").fetchone()["n"], 0)
+        self.post("/product/1/restore", balance=7)
+        self.assertEqual(self.balance(), 7)
+        self.assertIn("100001", self.client.get("/products").get_data(as_text=True))
+        self.assertIn("Корзина пуста", self.client.get("/products?trash=1").get_data(as_text=True))
+        for kind in ("delete", "restore"):
+            log = self.client.get("/users/activity?kind="+kind).get_data(as_text=True)
+            self.assertEqual(log.count('<article class="event">'), 1)
+            self.assertIn("Остаток: 7 шт.", log)
 
     def test_activity(self):
         self.post("/movement", kind="in", product_id=1, quantity=7, note="Склад А")

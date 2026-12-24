@@ -135,7 +135,8 @@ def users():
 def activity():
     if not g.user["is_admin"]:
         abort(403)
-    kinds = {"in": "Приход", "out": "Расход", "create": "Создание товара", "edit": "Изменение товара"}
+    kinds = {"in": "Приход", "out": "Расход", "create": "Создание товара",
+             "edit": "Изменение товара", "delete": "Удаление товара", "restore": "Восстановление"}
     filters = {field: request.args.get(field, "").strip()
                for field in ("user_id", "kind", "start", "end", "q")}
     page = max(1, request.args.get("page", 1, type=int))
@@ -159,7 +160,7 @@ def activity():
                    count(*) OVER () AS total,
                    sum(greatest(a.quantity, 0)) OVER () AS incoming,
                    sum(greatest(-a.quantity, 0)) OVER () AS outgoing,
-                   count(*) FILTER (WHERE a.kind IN ('create','edit')) OVER () AS cards
+                   count(*) FILTER (WHERE a.quantity IS NULL) OVER () AS cards
             FROM warehouse_activity a JOIN users u ON u.id = a.user_id
             WHERE (%(user_id)s = '' OR u.id::text = %(user_id)s)
               AND (%(kind)s = '' OR a.kind = %(kind)s)

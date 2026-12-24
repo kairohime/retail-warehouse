@@ -36,7 +36,7 @@
     ('Всего действий',rows[0].total,'history','purple'),
     ('Приход, шт.',rows[0].incoming,'in','green'),
     ('Расход, шт.',rows[0].outgoing,'out','orange'),
-    ('Созданий и правок',rows[0].cards,'edit','violet')] %}
+    ('Действий с товарами',rows[0].cards,'edit','violet')] %}
   <div class="panel stat"><span class="tile {{ color }}">{{ icon(symbol,23) }}</span>
     <div>{{ title }}<b>{{ value }}</b></div>
   </div>
@@ -50,7 +50,7 @@
       <a href="{{ url_for('accounts.activity',user_id=row.user_id) }}">{{ row.username }}</a>
       <small>{{ row.created_at.strftime('%d.%m.%Y · %H:%M:%S') }}</small>
     </div>
-    <span class="badge {{ {'in':'green','out':'orange','create':'purple','edit':'violet'}[row.kind] }}">
+    <span class="badge {{ {'in':'green','out':'orange','create':'purple','edit':'violet','delete':'red','restore':'green'}[row.kind] }}">
       {{ kinds[row.kind] }}
     </span>
     <div class="event-product">{{ row.name }}<small>Артикул {{ row.sku }}</small></div>

@@ -92,18 +92,58 @@ def overview():
 
 @app.get("/products")
 def products():
+    trash = request.args.get("trash") == "1"
+    if trash and not g.user["is_admin"]:
+        abort(403)
     q = request.args.get("q", "").strip()
     category = request.args.get("category", "")
-    low = request.args.get("low") == "1"
+    low = not trash and request.args.get("low") == "1"
     with database.connect() as db:
         rows = db.execute("""
-            SELECT * FROM stock WHERE (name COLLATE "und-x-icu" ILIKE %s OR sku COLLATE "und-x-icu" ILIKE %s)
+            SELECT * FROM all_stock WHERE (archived_at IS NOT NULL) = %s
+            AND (name COLLATE "und-x-icu" ILIKE %s OR sku COLLATE "und-x-icu" ILIKE %s)
             AND (%s = '' OR category = %s) AND (NOT %s OR balance <= minimum)
-            ORDER BY name
-        """, (f"%{q}%", f"%{q}%", category, category, low)).fetchall()
-        categories = db.execute("SELECT DISTINCT category FROM products ORDER BY category").fetchall()
+            ORDER BY archived_at DESC, name
+        """, (trash, f"%{q}%", f"%{q}%", category, category, low)).fetchall()
+        categories = db.execute("""
+            SELECT DISTINCT category FROM products
+            WHERE (archived_at IS NOT NULL) = %s ORDER BY category
+        """, (trash,)).fetchall()
     return render_template("products.html", rows=rows, categories=categories,
-                           q=q, category=category, low=low)
+                           q=q, category=category, low=low, trash=trash)
+
+
+@app.route("/product/<int:product_id>/<any(delete,restore):action>", methods=["GET", "POST"])
+def product_status(product_id, action):
+    if not g.user["is_admin"]:
+        abort(403)
+    deleting = action == "delete"
+    back = "/products" if deleting else "/products?trash=1"
+    with database.connect() as db:
+        if request.method == "POST":
+            db.execute("SELECT id FROM products WHERE id=%s FOR UPDATE", (product_id,))
+        item = db.execute("SELECT * FROM all_stock WHERE id=%s", (product_id,)).fetchone()
+        if not item:
+            abort(404)
+        if (item["archived_at"] is None) != deleting:
+            flash("Статус товара уже изменён.", "error")
+            return redirect(back)
+        if request.method == "POST":
+            if request.form.get("balance", type=int) != item["balance"]:
+                flash("Остаток изменился. Проверьте количество и подтвердите ещё раз.", "error")
+            else:
+                db.execute("""
+                    UPDATE products SET archived_at = CASE WHEN %s THEN now() END WHERE id=%s
+                """, (deleting, product_id))
+                db.execute("""
+                    INSERT INTO product_changes (user_id, product_id, product_name, kind, details)
+                    VALUES (%s, %s, %s, %s, %s)
+                """, (g.user["id"], product_id, item["name"], action,
+                      [f"Остаток: {item['balance']} шт."]))
+                status = "перемещён в корзину" if deleting else "восстановлен"
+                flash(f"Товар «{item['name']}» {status}.", "success")
+                return redirect(back)
+    return render_template("product_status.html", item=item, deleting=deleting, back=back)
 
 
 def product_values(form):
@@ -159,7 +199,7 @@ def product(product_id=None):
         item = {}
         sku = None
         if product_id is not None:
-            query = "SELECT * FROM products WHERE id=%s"
+            query = "SELECT * FROM products WHERE id=%s AND archived_at IS NULL"
             if request.method == "POST":
                 query += " FOR UPDATE"
             item = db.execute(query, (product_id,)).fetchone()
@@ -209,9 +249,11 @@ def add_movement(db, product_id, kind, quantity, note, user_id):
     if kind not in ("in", "out") or not 1 <= quantity <= 10**9 or len(note) > 200:
         raise ValueError("Проверь тип операции, количество и комментарий.")
     # Блокировка строки товара до конца операции исключает двойное списание.
-    product = db.execute("SELECT name FROM products WHERE id=%s FOR UPDATE", (product_id,)).fetchone()
+    product = db.execute("""
+        SELECT name FROM products WHERE id=%s AND archived_at IS NULL FOR UPDATE
+    """, (product_id,)).fetchone()
     if not product:
-        raise ValueError("Выбери товар из списка.")
+        raise ValueError("Товар недоступен. Выберите товар из каталога.")
     balance = db.execute("SELECT balance FROM stock WHERE id=%s", (product_id,)).fetchone()["balance"]
     if kind == "out":
         if quantity > balance:

@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS products (
 );
 
 ALTER TABLE products ALTER COLUMN sku SET DEFAULT nextval('sku_seq')::text;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 
 -- Положительное количество означает приход, отрицательное — расход.
 CREATE TABLE IF NOT EXISTS movements (
@@ -41,10 +42,13 @@ CREATE TABLE IF NOT EXISTS product_changes (
     user_id integer NOT NULL REFERENCES users(id),
     product_id integer NOT NULL REFERENCES products(id),
     product_name varchar(100) NOT NULL,
-    kind text NOT NULL CHECK (kind IN ('create', 'edit')),
+    kind text NOT NULL,
     details text[] NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE product_changes DROP CONSTRAINT IF EXISTS product_changes_kind_check;
+ALTER TABLE product_changes ADD CONSTRAINT product_changes_kind_check
+    CHECK (kind IN ('create', 'edit', 'delete', 'restore'));
 CREATE INDEX IF NOT EXISTS changes_author ON product_changes(user_id, created_at);
 
 -- Движения уже хранятся в журнале склада, поэтому повторно их не записываем.
@@ -59,7 +63,11 @@ SELECT c.id, c.user_id, c.created_at, p.sku, c.product_name, c.kind,
        NULL, NULL, NULL, c.details
 FROM product_changes c JOIN products p ON p.id = c.product_id;
 
-CREATE OR REPLACE VIEW stock AS
+CREATE OR REPLACE VIEW all_stock AS
 SELECT p.*, COALESCE(SUM(m.quantity), 0) AS balance
 FROM products p LEFT JOIN movements m ON p.id = m.product_id
 GROUP BY p.id;
+
+CREATE OR REPLACE VIEW stock AS
+SELECT id, sku, name, category, price, minimum, balance
+FROM all_stock WHERE archived_at IS NULL;
