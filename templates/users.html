@@ -16,8 +16,12 @@
 <section class="panel members">
 {% for u in rows %}
   <div class="member">
-    <div class="item">{{ avatar(u) }}
-      <div>{{ u.display_name or u.username }}
+    <div class="item">
+      {% if u.status == 'active' %}<a href="/employees/{{ u.id }}" aria-label="Профиль {{ u.username }}">{{ avatar(u) }}</a>
+      {% else %}{{ avatar(u) }}{% endif %}
+      <div>
+        {% if u.status == 'active' %}<a href="/employees/{{ u.id }}">{{ u.display_name or u.username }}</a>
+        {% else %}{{ u.display_name or u.username }}{% endif %}
         {% if u.display_name %}<small>Логин {{ u.username }}</small>{% endif %}
         <small>Регистрация {{ u.created_at.strftime('%d.%m.%Y · %H:%M') }}</small>
       </div>
@@ -32,7 +36,10 @@
     {% else %}<span class="badge red">Доступ закрыт</span>{% endif %}
     <form class="actions" method="post" action="/users/{{ u.id }}">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
-      <a href="/users/{{ u.id }}/password">Сбросить пароль</a>
+      <div class="member-edit">
+        <a href="/users/{{ u.id }}/name">Изменить имя</a>
+        <a href="/users/{{ u.id }}/password">Сбросить пароль</a>
+      </div>
       {% if u.status != 'active' %}
       <button name="status" value="active">{{ 'Подтвердить' if u.status=='pending' else 'Восстановить' }}</button>
       {% endif %}

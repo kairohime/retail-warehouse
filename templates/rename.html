@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Изменить имя{% endblock %}
+{% block content %}
+<form class="editor" method="post">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h1>Изменить имя</h1>
+  <div class="item">{{ avatar(employee) }}<div>{{ employee.display_name or employee.username }}
+    <small>Логин {{ employee.username }}</small>
+  </div></div>
+  <label>Имя сотрудника
+    <input name="display_name" maxlength="60" placeholder="{{ employee.username }}" autocomplete="off"
+           value="{{ request.form.get('display_name', employee.display_name or '') }}">
+  </label>
+  <small>Если очистить поле, вместо имени будет виден логин. Данные для входа останутся прежними.</small>
+  <div class="actions">
+    <button>Сохранить</button>
+    <a href="/users">Отмена</a>
+  </div>
+</form>
+{% endblock %}

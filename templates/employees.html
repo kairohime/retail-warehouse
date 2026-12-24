@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Сотрудники{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Сотрудники <span class="count">{{ rows|length }}</span></h1>
+  <a href="/profile">Мой профиль {{ icon('edit', 15) }}</a>
+</div>
+<form class="filters staff-search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Имя или логин" aria-label="Поиск сотрудников" maxlength="60">
+  <button>{{ icon('search', 16) }}Найти</button>
+  {% if q %}<a href="/employees">Сбросить</a>{% endif %}
+</form>
+<section class="directory">
+  {% for u in rows %}
+  <a class="colleague" href="/employees/{{ u.id }}">
+    {{ avatar(u) }}
+    <div>
+      <strong>{{ u.display_name or u.username }}</strong>
+      {% if u.display_name %}<small>@{{ u.username }}</small>{% endif %}
+      <span class="role {{ 'purple' if u.is_admin }}">
+        {{ 'Администратор' if u.is_admin else 'Сотрудник' }}{% if u.id==g.user.id %} · Вы{% endif %}
+      </span>
+    </div>
+    {{ icon('next', 18) }}
+  </a>
+  {% else %}
+  <p class="empty">Сотрудники не найдены. Проверьте имя или логин.</p>
+  {% endfor %}
+</section>
+{% endblock %}

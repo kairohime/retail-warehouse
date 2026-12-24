@@ -5,7 +5,7 @@
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h1>Мой профиль</h1>
   <div class="portrait">
-    {{ avatar(g.user) }}
+    {{ portrait(g.user) }}
     <div>
       <label class="button secondary">{{ icon('user', 17) }}{{ 'Заменить аватар' if g.user.has_avatar else 'Загрузить аватар' }}
         <input id="avatar" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
@@ -28,7 +28,7 @@
   </div>
   <div class="actions">
     <button>Сохранить</button>
-    <a href="/">К обзору</a>
+    <a href="/employees/{{ g.user.id }}">Как видят коллеги {{ icon('arrow',15) }}</a>
   </div>
 </form>
 {% endblock %}

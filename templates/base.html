@@ -1,10 +1,5 @@
 {% from 'icons.html' import icon %}
-{% macro avatar(user) -%}
-  <span class="avatar" aria-hidden="true">
-    {% if user.has_avatar %}<img src="/avatars/{{ user.id }}" alt="">
-    {% else %}{{ (user.display_name or user.username)[0]|upper }}{% endif %}
-  </span>
-{%- endmacro %}
+{% from 'shared.html' import avatar, portrait %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -14,8 +9,8 @@
   <link rel="icon" href="/static/box.svg?v=6" type="image/svg+xml">
   <link rel="preload" href="/static/fonts/GolosText.ttf" as="font" type="font/ttf" crossorigin>
   <script src="/static/theme.js"></script>
-  <link rel="stylesheet" href="/static/style.css?v=7">
-  <script defer src="/static/main.js?v=7"></script>
+  <link rel="stylesheet" href="/static/style.css?v=8">
+  <script defer src="/static/main.js?v=8"></script>
 </head>
 <body class="{{ 'workspace' if g.user else 'auth' }}">
 <header>
@@ -27,9 +22,10 @@
     <a href="/" class="{{ 'active' if endpoint=='overview' }}">{{ icon('overview',18) }}Обзор</a>
     <a href="/products" class="{{ 'active' if endpoint in ['products','product','product_status'] and not trash }}">{{ icon('box',18) }}Товары</a>
     <a href="/history" class="{{ 'active' if endpoint in ['history','movement'] }}">{{ icon('history',18) }}Операции</a>
+    <a href="/employees" class="{{ 'active' if endpoint in ['employees','employee'] }}">{{ icon('users',18) }}Сотрудники</a>
     {% if g.user.is_admin %}
     <small>Управление</small>
-    <a href="/users" class="{{ 'active' if endpoint=='accounts.users' or reset }}">{{ icon('users',18) }}Пользователи</a>
+    <a href="/users" class="{{ 'active' if endpoint in ['accounts.users','accounts.rename'] or reset }}">{{ icon('shield',18) }}Пользователи</a>
     <a href="/users/activity" class="extra {{ 'active' if endpoint=='accounts.activity' }}">{{ icon('log',18) }}Журнал действий</a>
     {% endif %}
     <a href="/products?trash=1" class="{{ 'extra' if g.user.is_admin }} {{ 'active' if trash }}">{{ icon('trash',18) }}Корзина</a>

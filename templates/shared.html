@@ -1,4 +1,27 @@
 {% from 'icons.html' import icon %}
+{% macro avatar(user, user_id=None) -%}
+  <span class="avatar" aria-hidden="true">
+    {% if user.has_avatar %}<img src="/avatars/{{ user_id or user.id }}" alt="" loading="lazy">
+    {% else %}{{ (user.display_name or user.username)[0]|upper }}{% endif %}
+  </span>
+{%- endmacro %}
+
+{% macro portrait(user) %}
+{% if user.has_avatar %}
+  <a class="enlarge" href="/avatars/{{ user.id }}/full" aria-label="Открыть аватар полностью" title="Открыть аватар полностью">
+    {{ avatar(user) }}<span>{{ icon('expand', 15) }}</span>
+  </a>
+  <dialog id="photo-dialog" aria-label="Аватар пользователя {{ user.username }}">
+    <div><strong>{{ user.display_name or user.username }}</strong>
+      <button class="plain" type="button" aria-label="Закрыть">{{ icon('close') }}</button>
+    </div>
+    <img alt="Аватар пользователя {{ user.username }}">
+  </dialog>
+{% else %}
+  {{ avatar(user) }}
+{% endif %}
+{% endmacro %}
+
 {% macro new_movement() %}
 <div class="actions stock-actions">
 <a class="button add-product" href="/product">{{ icon('box') }}Добавить товар</a>
@@ -19,7 +42,7 @@
 <div>{{ row.name }}<small>{{ row.sku }}</small></div></div>
 {% endmacro %}
 
-{% macro journal(rows) %}
+{% macro journal(rows, show_author=True) %}
 {% set types = {
   'in': ('Приход', 'green', 'in'),
   'out': ('Расход', 'orange', 'out'),
@@ -27,7 +50,7 @@
   'restore': ('Из корзины', 'purple', 'restore')
 } %}
 <div class="scroll"><table class="journal">
-<thead><tr><th>Дата и время</th><th>Товар</th><th>Операция</th><th class="quantity">Количество</th><th>Комментарий</th></tr></thead>
+<thead><tr><th>Дата и время</th><th>Товар</th><th>Операция</th><th class="quantity">Количество</th>{% if show_author %}<th>Сотрудник</th>{% endif %}<th>Комментарий</th></tr></thead>
 <tbody>
 {% for row in rows %}
 {% set label, color, symbol = types[row.kind] %}
@@ -36,8 +59,18 @@
 <td>{{ item(row) }}</td>
 <td><span class="badge {{ color }}">{{ icon(symbol,15) }}{{ label }}</span></td>
 <td class="quantity">{% if row.quantity is not none %}{{ '%+d'|format(row.quantity) }} шт.{% else %}—{% endif %}</td>
-<td class="note">{{ row.note or '—' }}{% if row.username %}<small>{{ row.username }}</small>{% endif %}</td>
+{% if show_author %}
+<td class="author">
+  {% if row.active %}
+  <a href="/employees/{{ row.user_id }}">
+    {{ avatar(row, row.user_id) }}
+    <div>{{ row.display_name or row.username }}{% if row.display_name %}<small>@{{ row.username }}</small>{% endif %}</div>
+  </a>
+  {% else %}{{ row.username or '—' }}{% endif %}
+</td>
+{% endif %}
+<td class="note">{{ row.note or '—' }}</td>
 </tr>
-{% else %}<tr><td class="empty" colspan="5">Операций нет</td></tr>{% endfor %}
+{% else %}<tr><td class="empty" colspan="{{ 6 if show_author else 5 }}">Операций нет</td></tr>{% endfor %}
 </tbody></table></div>
 {% endmacro %}

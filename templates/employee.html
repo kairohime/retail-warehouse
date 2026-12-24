@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% from 'shared.html' import journal %}
+{% block title %}{{ person.display_name or person.username }}{% endblock %}
+{% block content %}
+<a href="/employees">{{ icon('back', 17) }} Все сотрудники</a>
+<section class="person">
+  {{ portrait(person) }}
+  <div>
+    <h1>{{ person.display_name or person.username }}</h1>
+    {% if person.display_name %}<p>@{{ person.username }}</p>{% endif %}
+    <div class="person-info">
+      <span>{{ icon('shield' if person.is_admin else 'user', 17) }} {{ 'Администратор' if person.is_admin else 'Сотрудник' }}</span>
+      <span>На складе с {{ person.created_at.strftime('%d.%m.%Y') }}</span>
+    </div>
+    {% if person.id == g.user.id %}
+    <a href="/profile">{{ icon('edit', 15) }} Редактировать профиль</a>
+    {% elif g.user.is_admin %}
+    <a href="/users/{{ person.id }}/name">{{ icon('edit', 15) }} Изменить имя</a>
+    {% endif %}
+  </div>
+</section>
+<section class="recent">
+  <div class="section-title">
+    <h2>Последние операции</h2>
+    {% if g.user.is_admin %}
+    <a href="/users/activity?user_id={{ person.id }}">Журнал действий {{ icon('arrow', 15) }}</a>
+    {% endif %}
+  </div>
+  {{ journal(rows, show_author=False) }}
+</section>
+{% endblock %}

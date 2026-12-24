@@ -60,7 +60,8 @@ def money(value):
 
 # Общий запрос для журнала и последних операций на главной.
 history_sql = """
-    SELECT event.*, p.sku, COALESCE(event.product_name, p.name) AS name, u.username
+    SELECT event.*, p.sku, COALESCE(event.product_name, p.name) AS name, u.username,
+           u.status='active' AS active, u.display_name, u.avatar IS NOT NULL AS has_avatar
     FROM (
         SELECT id, created_at, product_id, product_name, user_id, quantity, note,
                CASE WHEN quantity > 0 THEN 'in' ELSE 'out' END AS kind
@@ -105,6 +106,35 @@ def overview():
         chart.append([day.strftime("%d.%m"), row.get("incoming", 0), row.get("outgoing", 0)])
     return render_template("overview.html", stats=stats, low=low, rows=recent,
                            chart=chart, days=days, today=today)
+
+
+@app.get("/employees")
+def employees():
+    q = request.args.get("q", "").strip()
+    with database.connect() as db:
+        rows = db.execute("""
+            SELECT id, username, display_name, is_admin, avatar IS NOT NULL AS has_avatar
+            FROM users WHERE status='active'
+              AND (username COLLATE "und-x-icu" ILIKE %(query)s
+                   OR display_name COLLATE "und-x-icu" ILIKE %(query)s)
+            ORDER BY coalesce(display_name, username) COLLATE "und-x-icu", id
+        """, {"query": f"%{q}%"}).fetchall()
+    return render_template("employees.html", rows=rows, q=q)
+
+
+@app.get("/employees/<int:user_id>")
+def employee(user_id):
+    with database.connect() as db:
+        person = db.execute("""
+            SELECT id, username, display_name, is_admin, created_at, avatar IS NOT NULL AS has_avatar
+            FROM users WHERE id=%s AND status='active'
+        """, (user_id,)).fetchone()
+        if not person:
+            abort(404)
+        # Здесь видны только те операции, которые и так доступны на складе.
+        rows = db.execute(history_sql + " WHERE event.user_id=%s" + history_order + " LIMIT 5",
+                          (user_id,)).fetchall()
+    return render_template("employee.html", person=person, rows=rows)
 
 
 @app.get("/products")

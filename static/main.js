@@ -67,6 +67,27 @@ if (avatar) {
   });
 }
 
+const photoDialog = document.querySelector('#photo-dialog');
+if (photoDialog) {
+  const link = document.querySelector('.enlarge');
+  const photo = photoDialog.querySelector('img');
+  link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const file = avatar?.files[0];
+    photo.src = file ? URL.createObjectURL(file) : link.href;
+    photoDialog.showModal();
+  });
+  photoDialog.querySelector('button').addEventListener('click', () => photoDialog.close());
+  photoDialog.addEventListener('click', event => {
+    if (event.target === photoDialog) photoDialog.close();
+  });
+  photoDialog.addEventListener('close', () => {
+    if (photo.src.startsWith('blob:')) URL.revokeObjectURL(photo.src);
+    photo.removeAttribute('src');
+  });
+}
+
 const copy = document.querySelector('#copy-link');
 if (copy) {
   copy.addEventListener('click', async () => {

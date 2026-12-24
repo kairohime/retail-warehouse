@@ -81,17 +81,74 @@ class WarehouseTests(unittest.TestCase):
         self.assertIn("Анна", users)
         self.assertIn("Логин worker", users)
         self.assertEqual(self.client.get("/users").status_code, 403)
-        self.assertEqual(self.client.get("/avatars/1").status_code, 403)
+        self.assertEqual(self.client.get("/avatars/1").status_code, 404)
         self.assertEqual(admin.get("/avatars/1").status_code, 404)
         response = self.client.get("/avatars/2")
         self.assertEqual(response.mimetype, "image/webp")
         self.assertEqual(Image.open(BytesIO(response.data)).size, (192, 192))
+        full = self.client.get("/avatars/2/full")
+        self.assertEqual(Image.open(BytesIO(full.data)).size, (380, 250))
         self.assertEqual(response.data, admin.get("/avatars/2").data)
         self.post("/profile", display_name="Анна Петрова")
         self.assertEqual(response.data, self.client.get("/avatars/2").data)
+        self.assertEqual(full.data, self.client.get("/avatars/2/full").data)
         self.post("/profile", display_name="", remove_avatar="on")
         self.assertEqual(admin.get("/avatars/2").status_code, 404)
+        self.assertEqual(admin.get("/avatars/2/full").status_code, 404)
         self.assertNotIn("Анна", self.client.get("/").get_data(as_text=True))
+
+    def test_employee_directory(self):
+        admin = self.login_employee()
+        with database.connect() as db:
+            db.execute("""
+                INSERT INTO users (username, password_hash, status, display_name, avatar)
+                VALUES ('anna', 'unused', 'active', 'Анна Орлова', %s),
+                       ('pending_user', 'unused', 'pending', NULL, NULL),
+                       ('blocked_user', 'unused', 'blocked', NULL, %s)
+            """, (b"old-photo", b"hidden"))
+        for path in ("/employees", "/employees/3", "/avatars/3", "/avatars/3/full"):
+            self.assertEqual(app.app.test_client().get(path).location, "/login")
+        directory = self.client.get("/employees").get_data(as_text=True)
+        self.assertIn("Анна Орлова", directory)
+        self.assertNotIn("pending_user", directory)
+        self.assertNotIn("blocked_user", directory)
+        for q in ["оРлоВА", "ANN"]:
+            results = self.client.get("/employees", query_string={"q": q}).get_data(as_text=True)
+            self.assertIn('href="/employees/3"', results)
+            self.assertNotIn('href="/employees/1"', results)
+        self.assertEqual(self.client.get("/employees/4").status_code, 404)
+        self.assertEqual(self.client.get("/employees/5").status_code, 404)
+        self.assertEqual(self.client.get("/avatars/5/full").status_code, 404)
+        self.assertEqual(self.client.get("/avatars/5").status_code, 404)
+        self.assertEqual(self.client.get("/avatars/3/full").data, b"old-photo")
+        profile = self.client.get("/employees/3").get_data(as_text=True)
+        self.assertIn('href="/avatars/3/full"', profile)
+        self.assertNotIn("/users/activity", profile)
+        self.assertNotIn("/users/3/name", profile)
+        self.assertIn("/users/3/name", admin.get("/employees/3").get_data(as_text=True))
+
+    def test_employee_rename(self):
+        admin = self.login_employee()
+        employee = self.client
+        self.post("/movement", kind="in", product_id=1, quantity=7, note="Вторая поставка")
+        with employee.session_transaction() as session:
+            data = {"csrf": session["csrf"], "display_name": "Иван"}
+        self.assertEqual(employee.post("/users/1/name", data=data).status_code, 403)
+        self.assertEqual(employee.get("/users/2/name").status_code, 403)
+        self.assertEqual(admin.get("/users/1/name").status_code, 404)
+        self.assertEqual(admin.post("/users/2/name", data={}).status_code, 400)
+        self.client = admin
+        self.assertIn("до 60", self.post("/users/2/name", display_name="И" * 61))
+        self.post("/users/2/name", display_name="  Иван Соловьёв  ", username="other", is_admin="1")
+        for path in ("/employees", "/employees/2", "/history", "/", "/profile"):
+            result = employee.get(path).get_data(as_text=True)
+            self.assertIn("Иван Соловьёв", result)
+            self.assertIn("worker", result)
+        self.assertEqual(employee.get("/users").status_code, 403)
+        self.assertIn("Вторая поставка", admin.get("/employees/2").get_data(as_text=True))
+        self.assertNotIn("Вторая поставка", employee.get("/employees/1").get_data(as_text=True))
+        self.post("/users/2/name", display_name="")
+        self.assertNotIn("Иван Соловьёв", employee.get("/employees").get_data(as_text=True))
 
     def test_profile_validation(self):
         self.assertEqual(self.client.post("/profile", data={"display_name": "Аня"}).status_code, 400)

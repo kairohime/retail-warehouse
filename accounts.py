@@ -129,6 +129,13 @@ def logout():
     return redirect("/login")
 
 
+def webp(image):
+    image.info.clear()
+    output = BytesIO()
+    image.save(output, "WEBP", quality=88)
+    return output.getvalue()
+
+
 def prepare_avatar(upload):
     data = upload.read(AVATAR_LIMIT + 1)
     if len(data) > AVATAR_LIMIT:
@@ -137,34 +144,40 @@ def prepare_avatar(upload):
         with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as image:
             if image.width * image.height > 16_000_000:
                 raise ValueError("Выберите изображение до 16 мегапикселей.")
-            image = ImageOps.exif_transpose(image)
-            avatar = ImageOps.fit(image.convert("RGBA"), (192, 192), Image.Resampling.LANCZOS)
-            avatar.info.clear()
-            output = BytesIO()
-            avatar.save(output, "WEBP", quality=88)
-            return output.getvalue()
+            # В списках нужна квадратная миниатюра, в профиле — весь кадр.
+            photo = ImageOps.exif_transpose(image)
+            photo.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+            photo = photo.convert("RGBA")
+            thumb = ImageOps.fit(photo, (192, 192), Image.Resampling.LANCZOS)
+            return webp(thumb), webp(photo)
     except (OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise ValueError("Не удалось открыть фото. Выберите JPG, PNG или WebP.") from error
+
+
+def display_name():
+    name = request.form.get("display_name", "").strip()
+    if len(name) > 60 or (name and not name.isprintable()):
+        raise ValueError("Укажите имя до 60 символов без переносов строк.")
+    return name or None
 
 
 @accounts.route("/profile", methods=["GET", "POST"])
 def profile():
     if request.method == "POST":
-        name = request.form.get("display_name", "").strip()
         upload = request.files.get("avatar")
         try:
-            if len(name) > 60 or (name and not name.isprintable()):
-                raise ValueError("Укажите имя до 60 символов без переносов строк.")
-            avatar = prepare_avatar(upload) if upload else None
+            name = display_name()
+            thumb, photo = prepare_avatar(upload) if upload else (None, None)
         except ValueError as error:
             flash(str(error), "error")
         else:
             with database.connect() as db:
                 db.execute("""
                     UPDATE users SET display_name=%s,
-                        avatar=CASE WHEN %s THEN NULL ELSE coalesce(%s, avatar) END
+                        avatar=CASE WHEN %s THEN NULL ELSE coalesce(%s, avatar) END,
+                        avatar_full=CASE WHEN %s THEN NULL ELSE coalesce(%s, avatar_full) END
                     WHERE id=%s AND session_version=%s
-                """, (name or None, "remove_avatar" in request.form, avatar,
+                """, (name, "remove_avatar" in request.form, thumb, "remove_avatar" in request.form, photo,
                       g.user["id"], session["version"]))
             flash("Профиль сохранён.", "success")
             return redirect("/profile")
@@ -172,14 +185,40 @@ def profile():
 
 
 @accounts.get("/avatars/<int:user_id>")
-def avatar(user_id):
-    if user_id != g.user["id"] and not g.user["is_admin"]:
-        abort(403)
+@accounts.get("/avatars/<int:user_id>/full", defaults={"full": True})
+def avatar(user_id, full=False):
     with database.connect() as db:
-        row = db.execute("SELECT avatar FROM users WHERE id=%s", (user_id,)).fetchone()
+        row = db.execute("""
+            SELECT CASE WHEN %s THEN coalesce(avatar_full, avatar) ELSE avatar END AS avatar
+            FROM users WHERE id=%s AND (status='active' OR %s)
+        """, (full, user_id, g.user["is_admin"])).fetchone()
     if not row or not row["avatar"]:
         abort(404)
     return Response(row["avatar"], mimetype="image/webp")
+
+
+@accounts.route("/users/<int:user_id>/name", methods=["GET", "POST"])
+def rename(user_id):
+    if not g.user["is_admin"]:
+        abort(403)
+    with database.connect() as db:
+        employee = db.execute("""
+            SELECT id, username, display_name, avatar IS NOT NULL AS has_avatar
+            FROM users WHERE id=%s AND NOT is_admin
+        """, (user_id,)).fetchone()
+        if not employee:
+            abort(404)
+        if request.method == "POST":
+            try:
+                name = display_name()
+            except ValueError as error:
+                flash(str(error), "error")
+            else:
+                db.execute("UPDATE users SET display_name=%s WHERE id=%s AND NOT is_admin",
+                           (name, user_id))
+                flash("Имя сотрудника @" + employee["username"] + " обновлено.", "success")
+                return redirect("/users")
+    return render_template("rename.html", employee=employee)
 
 
 @accounts.route("/profile/password", methods=["GET", "POST"])
