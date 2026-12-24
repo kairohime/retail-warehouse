@@ -2,9 +2,12 @@
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
+
+from PIL import Image
 
 import app
 import database
@@ -46,13 +49,109 @@ class WarehouseTests(unittest.TestCase):
     def post(self, url, **data):
         with self.client.session_transaction() as session:
             data["csrf"] = session["csrf"]
-        response = self.client.post(url, data=data, follow_redirects=True)
-        self.assertEqual(response.status_code, 200)
-        return response.get_data(as_text=True)
+        with self.client.post(url, data=data, follow_redirects=True) as response:
+            self.assertEqual(response.status_code, 200)
+            return response.get_data(as_text=True)
 
     def balance(self):
         with database.connect() as db:
             return db.execute("SELECT balance FROM stock WHERE id=1").fetchone()["balance"]
+
+    def login_employee(self):
+        admin = self.client
+        self.client = app.app.test_client()
+        self.client.get("/register")
+        self.post("/register", username="worker", password="Warehouse-123", confirm="Warehouse-123")
+        with admin.session_transaction() as session:
+            data = {"csrf": session["csrf"], "status": "active"}
+        self.assertEqual(admin.post("/users/2", data=data).status_code, 302)
+        self.assertIn("Обзор склада", self.post("/login", username="worker", password="Warehouse-123"))
+        return admin
+
+    def test_profile(self):
+        admin = self.login_employee()
+        photo = BytesIO()
+        Image.new("RGB", (380, 250), "purple").save(photo, "PNG")
+        photo.seek(0)
+        result = self.post("/profile", display_name="  Анна  ", avatar=(photo, "photo.png"),
+                           user_id=1, username="admin", is_admin="1")
+        self.assertIn("Профиль сохранён", result)
+        self.assertIn("Анна", self.client.get("/").get_data(as_text=True))
+        users = admin.get("/users").get_data(as_text=True)
+        self.assertIn("Анна", users)
+        self.assertIn("Логин worker", users)
+        self.assertEqual(self.client.get("/users").status_code, 403)
+        self.assertEqual(self.client.get("/avatars/1").status_code, 403)
+        self.assertEqual(admin.get("/avatars/1").status_code, 404)
+        response = self.client.get("/avatars/2")
+        self.assertEqual(response.mimetype, "image/webp")
+        self.assertEqual(Image.open(BytesIO(response.data)).size, (192, 192))
+        self.assertEqual(response.data, admin.get("/avatars/2").data)
+        self.post("/profile", display_name="Анна Петрова")
+        self.assertEqual(response.data, self.client.get("/avatars/2").data)
+        self.post("/profile", display_name="", remove_avatar="on")
+        self.assertEqual(admin.get("/avatars/2").status_code, 404)
+        self.assertNotIn("Анна", self.client.get("/").get_data(as_text=True))
+
+    def test_profile_validation(self):
+        self.assertEqual(self.client.post("/profile", data={"display_name": "Аня"}).status_code, 400)
+        self.assertIn("до 60", self.post("/profile", display_name="А" * 61))
+        for data, error in [(b"<svg/>", "Не удалось открыть"), (bytes(5 * 1024 * 1024 + 1), "до 5 МБ")]:
+            result = self.post("/profile", display_name="Аня", avatar=(BytesIO(data), "test.jpg"))
+            self.assertIn(error, result)
+        self.assertNotIn("Аня", self.client.get("/").get_data(as_text=True))
+        self.assertEqual(self.client.get("/avatars/1").status_code, 404)
+
+    def test_reset_password(self):
+        admin = self.login_employee()
+        employee = self.client
+        temp = "Temporary-456"
+        with employee.session_transaction() as session:
+            data = {"csrf": session["csrf"], "password": temp, "confirm": temp}
+        self.assertEqual(employee.post("/users/1/password", data=data).status_code, 403)
+        self.assertEqual(employee.get("/users/2/password").status_code, 403)
+        self.assertEqual(admin.get("/users/1/password").status_code, 404)
+        self.client = admin
+        self.assertIn("не совпадают", self.post("/users/2/password", password=temp, confirm="typo"))
+        self.assertEqual(employee.get("/").status_code, 200)
+        result = self.post("/users/2/password", password=temp, confirm=temp)
+        self.assertIn("Временный пароль установлен", result)
+        self.assertNotIn(temp, result)
+        self.assertEqual(employee.get("/products").location, "/login")
+        self.client = employee
+        self.assertIn("Неверный", self.post("/login", username="worker", password="Warehouse-123"))
+        self.assertIn("с временным паролем", self.post("/login", username="worker", password=temp))
+        self.assertEqual(employee.get("/").location, "/profile/password")
+        self.post("/movement", kind="in", product_id=1, quantity=5)
+        self.assertEqual(self.balance(), 0)
+        self.assertIn("отличаться", self.post("/profile/password", password=temp, confirm=temp))
+        new = "Employee-789"
+        self.assertIn("Пароль изменён", self.post("/profile/password", password=new, confirm=new))
+        self.assertEqual(employee.get("/products").status_code, 200)
+        self.post("/logout")
+        self.assertIn("Неверный", self.post("/login", username="worker", password=temp))
+        self.assertIn("Обзор склада", self.post("/login", username="worker", password=new))
+
+    def test_own_password(self):
+        path = "/profile/password"
+        data = {"password": "New-Password-123", "confirm": "New-Password-123"}
+        self.assertIn("Неверный текущий", self.post(path, current_password="wrong", **data))
+        self.assertIn("Пароль изменён", self.post(path, current_password=os.environ["ADMIN_PASSWORD"], **data))
+        self.assertEqual(self.client.get("/users").status_code, 200)
+        self.post("/logout")
+        self.assertIn("Неверный", self.post("/login", username="admin", password=os.environ["ADMIN_PASSWORD"]))
+        self.assertIn("Обзор склада", self.post("/login", username="admin", password=data["password"]))
+
+    def test_reset_keeps_blocked_account_closed(self):
+        admin = self.login_employee()
+        employee = self.client
+        self.client = admin
+        self.post("/users/2", status="blocked")
+        temp = "Temporary-456"
+        self.post("/users/2/password", password=temp, confirm=temp)
+        self.client = employee
+        self.assertIn("Доступ закрыт", self.post("/login", username="worker", password=temp))
+        self.assertEqual(self.client.get("/products").location, "/login")
 
     def test_income_expense(self):
         self.assertEqual(self.balance(), 0)

@@ -2,16 +2,20 @@ import os
 import re
 import secrets
 from datetime import date
+from io import BytesIO
 from pathlib import Path
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, session
+from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, session
 from flask.sessions import SecureCookieSessionInterface
 from flask_limiter import Limiter
+from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import database
 
 accounts = Blueprint("accounts", __name__)
+AVATAR_LIMIT = 5 * 1024 * 1024
+PROFILE_REQUEST_LIMIT = AVATAR_LIMIT + 32768
 limiter = Limiter(key_func=lambda: request.headers.get("CF-Connecting-IP") or request.remote_addr,
                   storage_uri="memory://")
 
@@ -36,6 +40,8 @@ def create_admin(db):
 def check_access():
     if request.endpoint == "static":
         return
+    if request.endpoint == "accounts.profile" and "user_id" in session:
+        request.max_content_length = PROFILE_REQUEST_LIMIT
     if "csrf" not in session:
         session["csrf"] = secrets.token_hex(24)
     if request.method == "POST" and request.form.get("csrf") != session["csrf"]:
@@ -45,16 +51,27 @@ def check_access():
     if "user_id" in session:
         with database.connect() as db:
             g.user = db.execute("""
-                SELECT id, username, is_admin FROM users
+                SELECT id, username, display_name, avatar IS NOT NULL AS has_avatar,
+                       is_admin, must_change_password FROM users
                 WHERE id=%s AND status='active' AND session_version=%s
             """, (session["user_id"], session["version"])).fetchone()
         if not g.user:
             session.pop("user_id")
-    if request.endpoint in ("accounts.login", "accounts.register"):
+    if g.user and g.user["must_change_password"]:
+        if request.endpoint not in ("accounts.password", "accounts.logout"):
+            return redirect("/profile/password")
+    elif request.endpoint in ("accounts.login", "accounts.register"):
         if g.user:
             return redirect("/")
     elif not g.user:
         return redirect("/login")
+
+
+def password_error(password):
+    if not 10 <= len(password) <= 128 or not password.strip():
+        return "Длина пароля от 10 до 128 символов."
+    if password != request.form.get("confirm"):
+        return "Пароли не совпадают."
 
 
 @accounts.route("/register", methods=["GET", "POST"])
@@ -65,10 +82,8 @@ def register():
         password = request.form.get("password", "")
         if not re.fullmatch(r"[a-zа-яё0-9._-]{3,32}", username):
             flash("Логин должен содержать от 3 до 32 букв, цифр или знаков . _ -", "error")
-        elif not 10 <= len(password) <= 128 or not password.strip():
-            flash("Длина пароля от 10 до 128 символов.", "error")
-        elif password != request.form.get("confirm"):
-            flash("Пароли не совпадают.", "error")
+        elif error := password_error(password):
+            flash(error, "error")
         else:
             with database.connect() as db:
                 user = db.execute("""
@@ -89,7 +104,10 @@ def login():
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
         with database.connect() as db:
-            user = db.execute("SELECT * FROM users WHERE username=%s", (username,)).fetchone()
+            user = db.execute("""
+                SELECT id, password_hash, status, session_version, must_change_password
+                FROM users WHERE username=%s
+            """, (username,)).fetchone()
         if not user or not check_password_hash(user["password_hash"], password):
             flash("Неверный логин или пароль.", "error")
         elif user["status"] == "pending":
@@ -101,7 +119,7 @@ def login():
             session.permanent = True
             session["user_id"] = user["id"]
             session["version"] = user["session_version"]
-            return redirect("/")
+            return redirect("/profile/password" if user["must_change_password"] else "/")
     return render_template("login.html", registration=False)
 
 
@@ -111,13 +129,110 @@ def logout():
     return redirect("/login")
 
 
+def prepare_avatar(upload):
+    data = upload.read(AVATAR_LIMIT + 1)
+    if len(data) > AVATAR_LIMIT:
+        raise ValueError("Выберите изображение размером до 5 МБ.")
+    try:
+        with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as image:
+            if image.width * image.height > 16_000_000:
+                raise ValueError("Выберите изображение до 16 мегапикселей.")
+            image = ImageOps.exif_transpose(image)
+            avatar = ImageOps.fit(image.convert("RGBA"), (192, 192), Image.Resampling.LANCZOS)
+            avatar.info.clear()
+            output = BytesIO()
+            avatar.save(output, "WEBP", quality=88)
+            return output.getvalue()
+    except (OSError, SyntaxError, Image.DecompressionBombError) as error:
+        raise ValueError("Не удалось открыть фото. Выберите JPG, PNG или WebP.") from error
+
+
+@accounts.route("/profile", methods=["GET", "POST"])
+def profile():
+    if request.method == "POST":
+        name = request.form.get("display_name", "").strip()
+        upload = request.files.get("avatar")
+        try:
+            if len(name) > 60 or (name and not name.isprintable()):
+                raise ValueError("Укажите имя до 60 символов без переносов строк.")
+            avatar = prepare_avatar(upload) if upload else None
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            with database.connect() as db:
+                db.execute("""
+                    UPDATE users SET display_name=%s,
+                        avatar=CASE WHEN %s THEN NULL ELSE coalesce(%s, avatar) END
+                    WHERE id=%s AND session_version=%s
+                """, (name or None, "remove_avatar" in request.form, avatar,
+                      g.user["id"], session["version"]))
+            flash("Профиль сохранён.", "success")
+            return redirect("/profile")
+    return render_template("profile.html")
+
+
+@accounts.get("/avatars/<int:user_id>")
+def avatar(user_id):
+    if user_id != g.user["id"] and not g.user["is_admin"]:
+        abort(403)
+    with database.connect() as db:
+        row = db.execute("SELECT avatar FROM users WHERE id=%s", (user_id,)).fetchone()
+    if not row or not row["avatar"]:
+        abort(404)
+    return Response(row["avatar"], mimetype="image/webp")
+
+
+@accounts.route("/profile/password", methods=["GET", "POST"])
+@accounts.route("/users/<int:user_id>/password", methods=["GET", "POST"])
+@limiter.limit("10 per minute", methods=["POST"])
+def password(user_id=None):
+    reset = user_id is not None
+    if reset and not g.user["is_admin"]:
+        abort(403)
+    with database.connect() as db:
+        target = db.execute("""
+            SELECT id, username, is_admin, password_hash, session_version
+            FROM users WHERE id=%s
+        """, (user_id if reset else g.user["id"],)).fetchone()
+        if not target or (reset and target["is_admin"]):
+            abort(404)
+        if request.method == "POST":
+            new = request.form.get("password", "")
+            current = request.form.get("current_password", "")
+            check_current = not reset and not g.user["must_change_password"]
+            if check_current and not check_password_hash(target["password_hash"], current):
+                flash("Неверный текущий пароль.", "error")
+            elif error := password_error(new):
+                flash(error, "error")
+            elif check_password_hash(target["password_hash"], new):
+                flash("Новый пароль должен отличаться от текущего.", "error")
+            else:
+                # После смены пароля старые сессии больше не подходят.
+                updated = db.execute("""
+                    UPDATE users SET password_hash=%s, must_change_password=%s,
+                                     session_version=session_version+1
+                    WHERE id=%s AND session_version=%s RETURNING session_version
+                """, (generate_password_hash(new), reset, target["id"],
+                      target["session_version"] if reset else session["version"])).fetchone()
+                if not updated:
+                    abort(409, "Данные аккаунта изменились. Обновите страницу.")
+                if reset:
+                    flash("Временный пароль установлен для " + target["username"] + ".", "success")
+                    return redirect("/users")
+                session["version"] = updated["session_version"]
+                flash("Пароль изменён.", "success")
+                return redirect("/profile")
+    return render_template("password.html", reset=reset, username=target["username"])
+
+
 @accounts.get("/users")
 def users():
     if not g.user["is_admin"]:
         abort(403)
     with database.connect() as db:
         rows = db.execute("""
-            SELECT u.id, u.username, u.status, u.created_at,
+            SELECT u.id, u.username, u.display_name, u.avatar IS NOT NULL AS has_avatar,
+                   u.status, u.created_at, u.must_change_password,
                    count(a.id) AS actions, max(a.created_at) AS last_action
             FROM users u LEFT JOIN warehouse_activity a ON a.user_id = u.id
             WHERE NOT u.is_admin

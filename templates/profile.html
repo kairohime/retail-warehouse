@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Мой профиль{% endblock %}
+{% block content %}
+<form class="editor profile" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h1>Мой профиль</h1>
+  <div class="portrait">
+    {{ avatar(g.user) }}
+    <div>
+      <label class="button secondary">{{ icon('user', 17) }}{{ 'Заменить аватар' if g.user.has_avatar else 'Загрузить аватар' }}
+        <input id="avatar" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
+      </label>
+      <small id="photo-hint" aria-live="polite">JPG, PNG, WebP · до 5&nbsp;МБ и 16&nbsp;Мп</small>
+      {% if g.user.has_avatar %}
+      <label class="remove"><input type="checkbox" name="remove_avatar">Удалить аватар</label>
+      {% endif %}
+    </div>
+  </div>
+  <label>Имя
+    <input name="display_name" maxlength="60" autocomplete="name" placeholder="{{ g.user.username }}"
+           value="{{ request.form.get('display_name', g.user.display_name or '') }}">
+  </label>
+  <small>Если оставить поле пустым, вместо имени будет виден логин.</small>
+  <div class="credentials">
+    <div><small>Логин</small>{{ g.user.username }}</div>
+    <div><small>Роль</small>{{ 'Администратор' if g.user.is_admin else 'Сотрудник' }}</div>
+    <a href="/profile/password">Сменить пароль {{ icon('arrow', 15) }}</a>
+  </div>
+  <div class="actions">
+    <button>Сохранить</button>
+    <a href="/">К обзору</a>
+  </div>
+</form>
+{% endblock %}

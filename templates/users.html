@@ -16,18 +16,23 @@
 <section class="panel members">
 {% for u in rows %}
   <div class="member">
-    <div class="item"><span class="thumb">{{ icon('user') }}</span>
-      <div>{{ u.username }}<small>Регистрация {{ u.created_at.strftime('%d.%m.%Y · %H:%M') }}</small></div>
+    <div class="item">{{ avatar(u) }}
+      <div>{{ u.display_name or u.username }}
+        {% if u.display_name %}<small>Логин {{ u.username }}</small>{% endif %}
+        <small>Регистрация {{ u.created_at.strftime('%d.%m.%Y · %H:%M') }}</small>
+      </div>
     </div>
     <div class="member-log">
       <a href="{{ url_for('accounts.activity', user_id=u.id) }}">Действия ({{ u.actions }}) {{ icon('arrow',15) }}</a>
       <small>{{ u.last_action.strftime('Последнее · %d.%m.%Y %H:%M') if u.last_action else 'Нет записей на складе' }}</small>
     </div>
     {% if u.status == 'pending' %}<span class="badge orange">Новая заявка</span>
+    {% elif u.status == 'active' and u.must_change_password %}<span class="badge orange">Временный пароль</span>
     {% elif u.status == 'active' %}<span class="badge green">Доступ открыт</span>
     {% else %}<span class="badge red">Доступ закрыт</span>{% endif %}
     <form class="actions" method="post" action="/users/{{ u.id }}">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <a href="/users/{{ u.id }}/password">Сбросить пароль</a>
       {% if u.status != 'active' %}
       <button name="status" value="active">{{ 'Подтвердить' if u.status=='pending' else 'Восстановить' }}</button>
       {% endif %}

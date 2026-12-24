@@ -3,3 +3,4 @@ psycopg[binary]==3.3.11
 python-dotenv==1.2.4
 waitress==3.0.2
 Flask-Limiter==4.1.1
+Pillow==12.3.0

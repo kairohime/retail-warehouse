@@ -23,6 +23,50 @@ if (source) {
   showProductFields();
 }
 
+const avatar = document.querySelector('#avatar');
+if (avatar) {
+  const portrait = document.querySelector('.portrait .avatar');
+  const original = portrait.cloneNode(true);
+  const remove = avatar.form.elements.remove_avatar;
+  const hint = document.querySelector('#photo-hint');
+  const formats = hint.textContent;
+
+  function preview() {
+    const file = avatar.files[0];
+    portrait.replaceChildren(...original.cloneNode(true).childNodes);
+    hint.textContent = formats;
+    hint.classList.remove('error');
+    if (!file) return;
+    if (remove) remove.checked = false;
+    if (file.size > 5 * 1024 * 1024 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      avatar.value = '';
+      hint.textContent = 'Выберите JPG, PNG или WebP до 5 МБ';
+      hint.classList.add('error');
+      return;
+    }
+    const image = new Image();
+    image.alt = '';
+    image.onload = image.onerror = () => {
+      URL.revokeObjectURL(image.src);
+      if (avatar.files[0] !== file) return;
+      if (!image.naturalWidth || image.naturalWidth * image.naturalHeight > 16000000) {
+        avatar.value = '';
+        preview();
+        hint.textContent = image.naturalWidth ? 'Выберите фото до 16 Мп' : 'Не удалось открыть фото';
+        hint.classList.add('error');
+      }
+    };
+    image.src = URL.createObjectURL(file);
+    portrait.replaceChildren(image);
+  }
+
+  avatar.addEventListener('change', preview);
+  if (remove) remove.addEventListener('change', () => {
+    avatar.value = '';
+    preview();
+  });
+}
+
 const copy = document.querySelector('#copy-link');
 if (copy) {
   copy.addEventListener('click', async () => {

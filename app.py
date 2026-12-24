@@ -7,7 +7,7 @@ from flask import Flask, abort, flash, g, redirect, render_template, request, ur
 from waitress import serve
 
 import database
-from accounts import SessionCookie, accounts, create_admin, limiter
+from accounts import PROFILE_REQUEST_LIMIT, SessionCookie, accounts, create_admin, limiter
 
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
@@ -33,7 +33,7 @@ def init_db():
 def headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+        "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
     )
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "no-store"
@@ -43,6 +43,14 @@ def headers(response):
 @app.errorhandler(429)
 def rate_limit(error):
     return "Слишком много попыток. Повторите через минуту.", 429
+
+
+@app.errorhandler(413)
+def too_large(error):
+    if request.endpoint == "accounts.profile":
+        flash("Выберите изображение размером до 5 МБ.", "error")
+        return redirect("/profile")
+    return "Слишком большой объём данных.", 413
 
 
 @app.template_filter("money")
@@ -300,4 +308,4 @@ def movement():
 
 
 if __name__ == "__main__":
-    serve(app, host="127.0.0.1", port=5050, max_request_body_size=32768)
+    serve(app, host="127.0.0.1", port=5050, max_request_body_size=PROFILE_REQUEST_LIMIT)

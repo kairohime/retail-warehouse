@@ -8,6 +8,10 @@ CREATE TABLE IF NOT EXISTS users (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name varchar(60);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar bytea;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false;
+
 CREATE SEQUENCE IF NOT EXISTS sku_seq START 100001;
 
 CREATE TABLE IF NOT EXISTS products (
