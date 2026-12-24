@@ -2,7 +2,7 @@
 {% block title %}{{ 'Регистрация' if registration else 'Вход на склад' }}{% endblock %}
 {% block content %}
 <form class="panel editor login" method="post">
-  <span class="tile blue">{{ icon('box',28) }}</span>
+  <span class="tile purple">{{ icon('box',28) }}</span>
   <h1>{{ self.title() }}</h1>
   {% if registration %}<p>Доступ к складу откроется после подтверждения заявки администратором.</p>{% endif %}
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

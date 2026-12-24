@@ -45,13 +45,13 @@ if (chart) {
 
     for (let i = 0; i <= 4; i++) {
       const level = y(i * step);
-      add('line', {x1:left, x2:width-18, y1:level, y2:level, stroke:'#e5eaf2', 'stroke-dasharray':'4 4'});
+      add('line', {x1:left, x2:width-18, y1:level, y2:level, stroke:'var(--border)', 'stroke-dasharray':'4 4'});
       add('text', {x:left-12, y:level+4, 'text-anchor':'end'}, i * step);
     }
 
     // Две линии на одной шкале. Между точками делаю плавный переход.
     for (const column of [1, 2]) {
-      const color = column === 1 ? '#3269f5' : '#f39232';
+      const color = column === 1 ? 'var(--incoming)' : 'var(--outgoing)';
       const gradient = add('linearGradient', {id:'fill'+column, x1:0, y1:0, x2:0, y2:1});
       for (const offset of [0, 1]) {
         gradient.append(add('stop', {offset, 'stop-color':color, 'stop-opacity':offset ? 0 : 0.16}));
@@ -66,7 +66,7 @@ if (chart) {
       add('path', {d:path+' V174 H'+left+' Z', fill:'url(#fill'+column+')'});
       add('path', {d:path, stroke:color, 'stroke-width':2.8, fill:'none'});
       if (rows.length === 7) rows.forEach((row,i) => {
-        add('circle', {cx:x(i), cy:y(row[column]), r:4, fill:color, stroke:'white', 'stroke-width':1.6});
+        add('circle', {cx:x(i), cy:y(row[column]), r:4, fill:color, stroke:'var(--surface)', 'stroke-width':1.6});
       });
     }
     const interval = Math.ceil(rows.length * 52 / (width-left));

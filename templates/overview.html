@@ -5,7 +5,7 @@
 <div class="heading"><h1>Обзор склада</h1>{{ new_movement() }}</div>
 <div class="cards">
 {% for label, value, symbol, color in [
-('Наименований',stats.total,'box','blue'), ('Единиц товара',stats.units,'stack','violet'),
+('Наименований',stats.total,'box','purple'), ('Единиц товара',stats.units,'stack','violet'),
 ('Стоимость запасов',stats.value|money,'money','green'), ('Мало на складе',stats.low,'alert','orange')] %}
 <a class="panel stat" href="/products{{ '?low=1' if symbol=='alert' }}">
   <span class="tile {{ color }}">{{ icon(symbol,24) }}</span>

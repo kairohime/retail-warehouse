@@ -5,9 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Вход{% endblock %} · Складно</title>
-  <link rel="icon" href="/static/box.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css">
-  <script defer src="/static/main.js"></script>
+  <link rel="icon" href="/static/box.svg?v=2" type="image/svg+xml">
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/style.css?v=2">
+  <script defer src="/static/main.js?v=2"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -24,6 +25,12 @@
       <a href="/users" class="{{ 'active' if request.endpoint=='accounts.users' }}">{{ icon('user',18) }}Пользователи</a>
     {% endif %}
   </nav>
+  {% endif %}
+  <div class="theme-switch" role="group" aria-label="Тема оформления">
+    <button type="button" data-theme-choice="light" title="Светлая тема" aria-label="Светлая тема">{{ icon('sun',18) }}</button>
+    <button type="button" data-theme-choice="dark" title="Тёмная тема" aria-label="Тёмная тема">{{ icon('moon',18) }}</button>
+  </div>
+  {% if g.user %}
   <div class="account"><span>{{ icon('user',19) }}</span><div>{{ g.user.username }}<small>{{ 'Администратор' if g.user.is_admin else 'Сотрудник' }}</small></div></div>
   <form method="post" action="/logout">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
