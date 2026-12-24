@@ -206,6 +206,38 @@ class WarehouseTests(unittest.TestCase):
             self.assertEqual(log.count('<article class="event">'), 1)
             self.assertIn("Остаток: 7 шт.", log)
 
+    def test_shared_trash_history(self):
+        admin = self.client
+        self.post("/movement", product_id=1, kind="in", quantity=8)
+        with database.connect() as db:
+            db.execute("""
+                INSERT INTO users (username, password_hash, status)
+                SELECT 'worker', password_hash, 'active' FROM users WHERE is_admin
+            """)
+        self.client = employee = app.app.test_client()
+        employee.get("/login")
+        self.post("/login", username="worker", password=os.environ["ADMIN_PASSWORD"])
+        self.post("/product/1/delete", balance=8)
+        self.client = admin
+        self.post("/product/1/restore", balance=8)
+        for client in (admin, employee):
+            overview = client.get("/").get_data(as_text=True)
+            self.assertIn('id="incoming">8</b>', overview)
+            self.assertIn('id="outgoing">0</b>', overview)
+            feed = overview.split('<tbody>')[1].split('</tbody>')[0]
+            restored, deleted, received = feed.split('<tr>')[1:]
+            self.assertIn("Из корзины", restored)
+            self.assertIn("admin", restored)
+            self.assertIn("В корзину", deleted)
+            self.assertIn("worker", deleted)
+            self.assertIn("Остаток: 8 шт.", deleted)
+            self.assertIn("+8 шт.", received)
+            for kind, label in [("delete", "В корзину"), ("restore", "Из корзины")]:
+                result = client.get(f"/history?kind={kind}&q=100001").get_data(as_text=True)
+                body = result.split('<tbody>')[1].split('</tbody>')[0]
+                self.assertEqual(body.count("<tr>"), 1)
+                self.assertIn(label, body)
+
     def test_activity(self):
         self.post("/movement", kind="in", product_id=1, quantity=7, note="Склад А")
         self.post("/movement", kind="out", product_id=1, quantity=3, note="Заказ 14")

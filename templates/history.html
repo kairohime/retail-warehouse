@@ -10,6 +10,8 @@
     <option value="">Все операции</option>
     <option value="in" {{ 'selected' if kind=='in' }}>Приход</option>
     <option value="out" {{ 'selected' if kind=='out' }}>Расход</option>
+    <option value="delete" {{ 'selected' if kind=='delete' }}>В корзину</option>
+    <option value="restore" {{ 'selected' if kind=='restore' }}>Из корзины</option>
   </select>
   <button>{{ icon('search',17) }}Найти</button><a href="/history">Сбросить</a>
 </form>

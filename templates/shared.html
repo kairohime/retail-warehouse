@@ -20,16 +20,22 @@
 {% endmacro %}
 
 {% macro journal(rows) %}
+{% set types = {
+  'in': ('Приход', 'green', 'in'),
+  'out': ('Расход', 'orange', 'out'),
+  'delete': ('В корзину', 'red', 'trash'),
+  'restore': ('Из корзины', 'purple', 'restore')
+} %}
 <div class="scroll"><table class="journal">
 <thead><tr><th>Дата и время</th><th>Товар</th><th>Операция</th><th class="quantity">Количество</th><th>Комментарий</th></tr></thead>
 <tbody>
 {% for row in rows %}
-{% set incoming = row.quantity > 0 %}
+{% set label, color, symbol = types[row.kind] %}
 <tr>
 <td><time>{{ row.created_at.strftime('%d.%m.%Y') }} <span>{{ row.created_at.strftime('%H:%M') }}</span></time></td>
 <td>{{ item(row) }}</td>
-<td><span class="badge {{ 'green' if incoming else 'orange' }}">{{ icon('in' if incoming else 'out',15) }}{{ 'Приход' if incoming else 'Расход' }}</span></td>
-<td class="quantity">{{ '%+d'|format(row.quantity) }} шт.</td>
+<td><span class="badge {{ color }}">{{ icon(symbol,15) }}{{ label }}</span></td>
+<td class="quantity">{% if row.quantity is not none %}{{ '%+d'|format(row.quantity) }} шт.{% else %}—{% endif %}</td>
 <td class="note">{{ row.note or '—' }}{% if row.username %}<small>{{ row.username }}</small>{% endif %}</td>
 </tr>
 {% else %}<tr><td class="empty" colspan="5">Операций нет</td></tr>{% endfor %}

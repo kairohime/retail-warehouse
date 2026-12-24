@@ -52,10 +52,19 @@ def money(value):
 
 # Общий запрос для журнала и последних операций на главной.
 history_sql = """
-    SELECT m.*, p.name, p.sku, p.category, u.username
-    FROM movements m JOIN products p ON m.product_id = p.id
-    LEFT JOIN users u ON u.id = m.user_id
+    SELECT event.*, p.sku, COALESCE(event.product_name, p.name) AS name, u.username
+    FROM (
+        SELECT id, created_at, product_id, product_name, user_id, quantity, note,
+               CASE WHEN quantity > 0 THEN 'in' ELSE 'out' END AS kind
+        FROM movements
+        UNION ALL
+        SELECT id, created_at, product_id, product_name, user_id, NULL, details[1], kind
+        FROM product_changes WHERE kind IN ('delete', 'restore')
+    ) AS event
+    JOIN products p ON p.id = event.product_id
+    LEFT JOIN users u ON u.id = event.user_id
 """
+history_order = " ORDER BY event.created_at DESC, event.id DESC, event.kind"
 
 
 @app.get("/")
@@ -71,7 +80,7 @@ def overview():
         low = db.execute("""
             SELECT * FROM stock WHERE balance <= minimum ORDER BY balance, name LIMIT 4
         """).fetchall()
-        recent = db.execute(history_sql + " ORDER BY m.created_at DESC, m.id DESC LIMIT 5").fetchall()
+        recent = db.execute(history_sql + history_order + " LIMIT 5").fetchall()
         daily = db.execute("""
             SELECT created_at::date AS day,
                    sum(greatest(quantity, 0)) AS incoming,
@@ -234,10 +243,10 @@ def history():
     kind = request.args.get("kind", "")
     with database.connect() as db:
         rows = db.execute(history_sql + """
-            WHERE (p.name COLLATE "und-x-icu" ILIKE %s OR p.sku COLLATE "und-x-icu" ILIKE %s OR m.note COLLATE "und-x-icu" ILIKE %s)
-            AND (%s = '' OR (%s = 'in' AND quantity > 0) OR (%s = 'out' AND quantity < 0))
-            ORDER BY m.created_at DESC, m.id DESC
-        """, (f"%{q}%", f"%{q}%", f"%{q}%", kind, kind, kind)).fetchall()
+            WHERE (COALESCE(event.product_name, p.name) COLLATE "und-x-icu" ILIKE %(q)s
+                   OR p.sku ILIKE %(q)s OR event.note COLLATE "und-x-icu" ILIKE %(q)s)
+              AND (%(kind)s = '' OR event.kind = %(kind)s)
+        """ + history_order, {"q": f"%{q}%", "kind": kind}).fetchall()
     return render_template("history.html", rows=rows, q=q, kind=kind)
 
 
